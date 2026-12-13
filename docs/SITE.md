@@ -21,11 +21,11 @@ GitHub (`CalmAfterReboot/bls-algo-lab`) is the source of truth. Every push is mi
 3. GitLab > Settings > CI/CD > Variables: `CLOUDFLARE_API_TOKEN` (masked, protected) and `CLOUDFLARE_ACCOUNT_ID`. No project needs creating first: the first `wrangler deploy` creates the Worker `bls-algo-lab` and gives it a `*.workers.dev` address.
 4. Cloudflare > Workers & Pages > bls-algo-lab > Settings > Domains & Routes: add the custom domain `lab.bluelayersystems.com`. Once it loads, add `"workers_dev": false` to `wrangler.jsonc` so the site has one hostname only.
 
-## Members area (`/vip/`)
+## Members area (`/lab/vip/`)
 
-Today `/vip/` is a placeholder with no content. Login must be enforced at the edge, never in page JavaScript:
-Cloudflare Zero Trust > Access > Applications > self-hosted, hostname `bluelayersystems.com`, path `lab/vip` (add `lab.bluelayersystems.com` path `lab/vip` too; workers.dev is off in wrangler.jsonc),
-policy *Allow* for your email or an Entra ID group. Put the real content under `web/static/vip/` only after that policy exists and you have checked a logged-out browser gets the Access login page, not the page.
+Today `/lab/vip/` is a placeholder with no content. The site lives at `https://lab.bluelayersystems.com/` (`/` redirects to `/lab/`); the main site only links to it. Login must be enforced at the edge, never in page JavaScript:
+Cloudflare Zero Trust > Access > Applications > self-hosted, hostname `lab.bluelayersystems.com`, path `lab/vip` (workers.dev is off in wrangler.jsonc; no apex route is used),
+policy *Allow* for your email or an Entra ID group. Put the real content under `web/static/lab/vip/` only after that policy exists and you have checked a logged-out browser gets the Access login page, not the page.
 
 ## Things to know
 

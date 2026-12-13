@@ -1,0 +1,269 @@
+{
+ "slug": "optimisation",
+ "order": 9,
+ "title": "Runtime Optimisation & Scheduling",
+ "short": "Optimisation",
+ "color": "#f472b6",
+ "summary": "Scan-resistant caches, bin packing, zero-copy I/O, pooling and bounded buffers, jittered retries, cardinality estimation, bounded parallelism, coalescing, priority queues and timer wheels.",
+ "entries": [
+  {
+   "id": "tinylfu", "draft": 76, "status": "fixed",
+   "change": "The draft used otter's v1 builder API; the adapter uses otter v2. The in-repo W-TinyLFU has a 4-bit Count-Min admission sketch, window/probation/protected segments and TTL.",
+   "name": "W-TinyLFU cache",
+   "summary": "A bounded cache that admits a new item only if it is likely to be used more than the item it would evict.",
+   "steps": [
+    "A small LRU window (about 1%) absorbs new items and short bursts.",
+    "The main area is segmented LRU: probation for items seen once, protected for items hit again.",
+    "A Count-Min sketch with 4-bit counters estimates recent access frequency, halving periodically.",
+    "When the window evicts an item, compare its frequency with the probation victim's; keep the more frequent one.",
+    "Expired entries (TTL) are treated as misses."
+   ],
+   "useCases": [
+    "Caching directory, profile or DNS lookups in front of slow back ends.",
+    "Database and API response caches.",
+    "CDN and proxy caches facing scans."
+   ],
+   "failureModes": [
+    "Plain LRU is flushed by one scan (a report or crawler reading everything once).",
+    "Unbounded maps used as caches until the process is OOM-killed.",
+    "Caching errors or negative results without a short TTL hides recovery."
+   ],
+   "complexity": "O(1) per get and set; a few bytes of sketch per entry.",
+   "libs": [{"module": "github.com/maypok86/otter/v2", "adapter": "adapters/otterv2"}],
+   "stdlib": ["container/list", "hash/maphash", "sync"]
+  },
+  {
+   "id": "binpack", "draft": 77, "status": "kept",
+   "change": "Multi-dimensional First-Fit Decreasing using dominant share.",
+   "name": "Bin packing (First-Fit Decreasing)",
+   "summary": "Place workloads largest-first onto the first host that fits in every resource dimension.",
+   "steps": [
+    "Compute each workload's dominant share: the larger of its CPU and memory fractions of a host.",
+    "Sort workloads by dominant share, largest first.",
+    "Place each on the first host with enough remaining CPU and memory.",
+    "Open a new host when none fits; the count of hosts is the plan's size."
+   ],
+   "useCases": [
+    "VM consolidation planning on Hyper-V or Proxmox clusters.",
+    "Kubernetes-style scheduling and capacity planning.",
+    "Splitting CI test shards evenly across runners."
+   ],
+   "failureModes": [
+    "Packing on CPU alone strands memory (or the reverse).",
+    "Packing to 100%: no headroom for failover or growth; reserve N+1 capacity.",
+    "Ignoring affinity and anti-affinity: both domain controllers land on one host."
+   ],
+   "complexity": "O(n log n + n·h) for n workloads and h hosts.",
+   "libs": [],
+   "stdlib": ["slices", "cmp"]
+  },
+  {
+   "id": "zerocopy", "draft": 78, "status": "fixed",
+   "change": "Rewritten after reading the stdlib: a wrapper that embeds net.Conn hides both fast paths. CountingConn forwards ReadFrom so the *os.File reaches the sendfile check, and files are opened through os.Root.",
+   "name": "Zero-copy file serving (sendfile, splice)",
+   "summary": "Let the kernel move bytes from the page cache to the socket without copying them through user space.",
+   "steps": [
+    "io.Copy(dst, src) tries src.WriteTo first, then dst.ReadFrom.",
+    "(*net.TCPConn).ReadFrom tries splice, then sendfile when the source is an *os.File (TransmitFile on Windows).",
+    "(*os.File).WriteTo uses sendfile on Linux when the destination exposes its socket via syscall.Conn.",
+    "Any wrapper around the connection must forward ReadFrom (or expose SyscallConn), or every byte goes through a 32 KiB buffer.",
+    "Open files through os.Root so request paths cannot escape the content directory."
+   ],
+   "useCases": [
+    "Serving OS images, installers and backups.",
+    "Artefact repositories and static file servers.",
+    "Log and file forwarders."
+   ],
+   "failureModes": [
+    "A metrics or logging wrapper silently disables zero-copy and doubles CPU.",
+    "Path traversal (../../etc/passwd) when joining request paths by hand.",
+    "TLS: bytes must be encrypted in user space, so sendfile does not apply (kernel TLS aside)."
+   ],
+   "complexity": "O(n) bytes moved with near-zero user-space CPU per byte.",
+   "libs": [],
+   "stdlib": ["io", "net", "os"]
+  },
+  {
+   "id": "bufpool", "draft": 79, "status": "fixed",
+   "change": "Merged with draft #56 (ring buffer). Pool resets buffers, refuses oversized ones and can zero buffers that held secrets; Ring drops by policy (newest or oldest).",
+   "name": "Buffer pooling and bounded ring buffers",
+   "summary": "Reuse allocations on hot paths and cap queues so a stalled consumer cannot exhaust memory.",
+   "steps": [
+    "sync.Pool keeps per-P free lists; Get returns a reused buffer or a new one.",
+    "Reset the buffer's length before use; zero it first if it held secrets.",
+    "On Put, drop buffers larger than a cap instead of pooling them.",
+    "Ring: a fixed array with head and tail indexes that wrap; when full, drop the newest or the oldest by policy and count drops."
+   ],
+   "useCases": [
+    "Encoding buffers in HTTP and RPC servers.",
+    "Telemetry agents buffering events while the SIEM is unreachable.",
+    "Keeping the last N log lines in memory to dump on error."
+   ],
+   "failureModes": [
+    "Not resetting pooled buffers leaks one request's data into another (cross-tenant).",
+    "Pooling huge buffers pins that memory per P.",
+    "Unbounded channels or slices as queues grow until the host is OOM-killed."
+   ],
+   "complexity": "O(1) get, put, push and pop.",
+   "libs": [],
+   "stdlib": ["sync", "bytes"]
+  },
+  {
+   "id": "backoff", "draft": 80, "status": "fixed",
+   "change": "The draft used cenkalti/backoff v4. The in-repo retrier implements full, equal and decorrelated jitter with Permanent errors; the adapter uses backoff v7's generic Retry.",
+   "name": "Exponential backoff with full jitter",
+   "summary": "Retry with delays that grow exponentially and are randomised, so clients do not retry in lockstep.",
+   "steps": [
+    "Cap the exponential: exp = min(Cap, Base × 2^attempt).",
+    "Full jitter: sleep a uniform random duration in [0, exp).",
+    "Equal jitter: exp/2 + random [0, exp/2). Decorrelated: min(Cap, random between Base and 3 × previous).",
+    "Stop at MaxAttempts, when ctx is done, or on a Permanent error.",
+    "Only retry idempotent operations, or use idempotency keys."
+   ],
+   "useCases": [
+    "Calls to cloud and SaaS APIs that throttle (429) or fail transiently (503).",
+    "Reconnecting agents to a controller after an outage.",
+    "Queue consumers retrying failed messages."
+   ],
+   "failureModes": [
+    "No jitter: thousands of clients retry at the same instants (thundering herd).",
+    "Retrying non-idempotent operations duplicates side effects.",
+    "Retries at every layer multiply: 3 layers × 3 retries = 27 calls per request.",
+    "Retrying 4xx errors that will never succeed."
+   ],
+   "complexity": "O(attempts).",
+   "libs": [{"module": "github.com/cenkalti/backoff/v7", "adapter": "adapters/cenkalti"}],
+   "stdlib": ["context", "time"]
+  },
+  {
+   "id": "hll", "draft": 81, "status": "kept",
+   "change": "In-repo HyperLogLog (p = 4..18) with linear counting for small cardinalities and Merge; axiomhq adapter.",
+   "name": "HyperLogLog",
+   "summary": "Estimate the number of distinct items in a stream with a few kilobytes, at about 1.04/√m relative error.",
+   "steps": [
+    "Hash each item to 64 bits.",
+    "The first p bits pick one of m = 2^p registers.",
+    "Count the leading zeros of the remaining bits plus one (ρ); store the maximum ρ seen per register.",
+    "Estimate = α·m² / Σ 2^(-register); use linear counting when the estimate is small and registers are empty.",
+    "Merge two sketches by taking the per-register maximum."
+   ],
+   "useCases": [
+    "Unique users, source IPs or devices per hour in dashboards.",
+    "Distinct-count queries in analytics databases.",
+    "Detecting scanners (one source, many distinct destinations)."
+   ],
+   "failureModes": [
+    "Exact sets per key at scale exhaust memory; HLL trades exactness for fixed size.",
+    "A poor hash biases the estimate.",
+    "Sketches built with different p or hash functions cannot be merged."
+   ],
+   "complexity": "O(1) per add; m registers (16,384 at p = 14, about 0.8% error).",
+   "libs": [{"module": "github.com/axiomhq/hyperloglog", "adapter": "adapters/axiomhq"}],
+   "stdlib": ["math", "math/bits", "hash/fnv"]
+  },
+  {
+   "id": "boundedpar", "draft": 82, "status": "fixed",
+   "change": "Reframed from 'work-stealing scheduler' (which the Go runtime does for you) to bounded parallelism with first-error cancellation, the part application code controls.",
+   "name": "Bounded parallelism (over Go's work-stealing scheduler)",
+   "summary": "Run many tasks concurrently with a hard cap and cancel the rest on the first error.",
+   "steps": [
+    "The runtime multiplexes goroutines onto OS threads; each P has a local run queue and idle Ps steal half of another's queue.",
+    "What is not free is what tasks touch: sockets, file descriptors, remote devices.",
+    "A semaphore channel of size limit blocks Go while limit tasks are running.",
+    "The first error cancels the shared context; remaining tasks see ctx.Done() and stop.",
+    "Wait returns the first error after all started tasks finish."
+   ],
+   "useCases": [
+    "Auditing or configuring hundreds of switches, firewalls or sites at once.",
+    "Parallel API calls with a vendor concurrency limit.",
+    "Batch jobs over many tenants or mailboxes."
+   ],
+   "failureModes": [
+    "One goroutine per item with no cap: exhausted file descriptors and a self-inflicted DoS on targets.",
+    "Ignoring ctx in tasks: cancellation does nothing.",
+    "Losing all but the first error when the operator needs a per-device report; collect results separately."
+   ],
+   "complexity": "O(n) tasks with at most limit concurrent.",
+   "libs": [{"module": "golang.org/x/sync", "adapter": "adapters/xerrgroup"}],
+   "stdlib": ["context", "sync"]
+  },
+  {
+   "id": "coalesce", "draft": 83, "status": "fixed",
+   "change": "Generic singleflight where each waiter honours its own ctx, the shared fetch runs on context.WithoutCancel with its own timeout and panics become errors.",
+   "name": "Singleflight (request coalescing)",
+   "summary": "When many callers ask for the same key at once, run one fetch and share its result.",
+   "steps": [
+    "Keep a map of in-flight calls by key under a mutex.",
+    "The first caller for a key creates the call and starts the fetch.",
+    "Later callers find the call and wait on its done channel (or their own ctx).",
+    "The fetch runs on a context detached from any one caller, with its own timeout.",
+    "When it finishes, remove the key, publish the result and close done."
+   ],
+   "useCases": [
+    "Cache stampede protection when a hot key expires.",
+    "Fetching JWKS, configuration or tokens shared by many requests.",
+    "Deduplicating identical expensive queries."
+   ],
+   "failureModes": [
+    "Running the shared fetch on the first caller's ctx: one impatient client fails everyone.",
+    "Sharing a mutable result: one caller's change affects all others.",
+    "A panic in the fetch crashes every waiter unless recovered."
+   ],
+   "complexity": "O(1) per caller plus one fetch per key in flight.",
+   "libs": [{"module": "golang.org/x/sync", "adapter": "adapters/xsingleflight"}],
+   "stdlib": ["context", "sync"]
+  },
+  {
+   "id": "pqueue", "draft": 84, "status": "fixed",
+   "change": "Adds aging so low-priority work is not starved, with a time-invariant integer ordering key and an injected clock; bounded with ErrFull.",
+   "name": "Priority queue with aging",
+   "summary": "A binary heap that pops the most urgent item, where waiting time slowly raises an item's priority.",
+   "steps": [
+    "Store items in a slice heap: node i's children are 2i+1 and 2i+2.",
+    "Push appends and sifts up; Pop swaps the root with the last item and sifts down.",
+    "Aging: effective priority = priority + waited / step.",
+    "Order by priority × step - enqueued time, which does not change as time passes, so the heap never needs rebuilding.",
+    "Break ties first-in, first-out with a sequence number."
+   ],
+   "useCases": [
+    "Job schedulers mixing interactive and batch work.",
+    "Ticket or alert triage queues.",
+    "Dijkstra and other graph algorithms."
+   ],
+   "failureModes": [
+    "Starvation: a steady stream of high-priority work means low-priority jobs never run.",
+    "Recomputing priorities in place without re-heapifying corrupts the heap.",
+    "Unbounded queues under overload."
+   ],
+   "complexity": "O(log n) push and pop, O(1) peek.",
+   "libs": [],
+   "stdlib": ["container/heap", "sync"]
+  },
+  {
+   "id": "timingwheel", "draft": 0, "status": "new",
+   "change": "Added: hierarchical timing wheel (Varghese & Lauck, 1987) with cascading levels and an explicit horizon.",
+   "name": "Hierarchical timing wheel",
+   "summary": "O(1) timer insert and cancel for millions of timeouts, by bucketing deadlines into wheels of slots.",
+   "steps": [
+    "A wheel has Slots buckets, each Tick wide; a timer due in d ticks goes in bucket (now + d) mod Slots.",
+    "Stack wheels: level L buckets span Slots^L ticks, so Levels levels cover Slots^Levels ticks.",
+    "Each timer stores its absolute expiry tick and goes in the coarsest level whose bucket boundary it has not reached.",
+    "On each tick, cascade the due bucket of each coarser level into finer levels, then fire level 0's bucket.",
+    "Timers fire on the first tick at or after their deadline; deadlines beyond the horizon are refused."
+   ],
+   "useCases": [
+    "Idle-connection and session timeouts in proxies and VPN concentrators.",
+    "Retransmission and keep-alive timers in protocol stacks.",
+    "Lease and TTL expiry in caches and coordination services."
+   ],
+   "failureModes": [
+    "One time.Timer (or heap entry) per connection at millions of connections: heavy memory and O(log n) churn.",
+    "Silently clamping far deadlines fires them early; refuse them.",
+    "Slow callbacks on the ticking goroutine delay every other timer; hand work off."
+   ],
+   "complexity": "O(1) insert and cancel; each timer cascades at most Levels times.",
+   "libs": [],
+   "stdlib": ["time", "sync"]
+  }
+ ]
+}

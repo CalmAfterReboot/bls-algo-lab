@@ -1,0 +1,270 @@
+{
+ "slug": "networking",
+ "order": 1,
+ "title": "Networking & Traffic Control",
+ "short": "Networking",
+ "color": "#38bdf8",
+ "summary": "CIDR matching, ingress rate limiting, traffic shaping, load balancing, circuit breaking and transport-layer DoS defence.",
+ "entries": [
+  {
+   "id": "lpm", "draft": 1, "status": "fixed",
+   "change": "Reframed: bart is a multibit (ART-derived) trie, not a classic radix tree. Prefixes are masked on insert and IPv4-mapped IPv6 is rejected.",
+   "name": "Longest-prefix match (IP prefix trie)",
+   "summary": "Find the most specific CIDR that contains an address in at most 32 (IPv4) or 128 (IPv6) steps, however many rules there are.",
+   "steps": [
+    "Parse each rule with netip.ParsePrefix and normalise it with Masked() so 10.1.2.3/8 and 10.0.0.0/8 are the same key.",
+    "Insert: walk the prefix bits from the most significant end, creating a child per bit, and store the label on the node at depth = prefix length.",
+    "Lookup: walk the address bits from the root and remember the last node that carried a label.",
+    "Stop at a missing child or at the address length; the remembered label is the longest (most specific) match.",
+    "Multibit tries such as bart consume several bits per level with bitmaps, so a lookup touches far fewer nodes."
+   ],
+   "useCases": [
+    "Firewall and WAF blocklists built from threat feeds with tens of thousands of CIDRs.",
+    "Routing tables and SD-WAN policy lookup (most specific route wins).",
+    "GeoIP and ASN tagging of log lines in an ingest pipeline."
+   ],
+   "failureModes": [
+    "A linear scan over rules looks fine in testing and collapses at feed scale: lookup cost grows with every rule added.",
+    "IPv4-mapped IPv6 (::ffff:198.51.100.7) slips past an IPv4-only table unless addresses are unmapped first (netip.Addr.Unmap).",
+    "Unmasked prefixes create duplicate entries that never match the way the operator expects.",
+    "Trusting X-Forwarded-For for the client address lets anyone choose their own source IP; use RemoteAddr unless behind a proxy you control."
+   ],
+   "complexity": "Lookup and insert O(W), W = 32 or 128 bits; memory O(N·W) for a binary trie, much less for a multibit trie.",
+   "libs": [{"module": "github.com/gaissmai/bart", "adapter": "adapters/bartlpm"}],
+   "stdlib": ["net/netip", "net/http"]
+  },
+  {
+   "id": "tokenbucket", "draft": 2, "status": "fixed",
+   "change": "Tokens() now refills before reporting. The per-key registry is bounded (MaxKeys, IdleTTL) because an unbounded map of limiters is a memory DoS.",
+   "name": "Token bucket rate limiter",
+   "summary": "Allow bursts up to a capacity, then a steady refill rate; each request spends a token or is refused.",
+   "steps": [
+    "Keep two numbers per key: tokens (a float up to burst) and the time of the last refill.",
+    "On each request, add (now - last) × rate tokens, capped at burst, and move last to now.",
+    "If at least one token remains, subtract it and allow the request; otherwise refuse with 429 and a Retry-After.",
+    "Track one bucket per client key in a registry, evicting keys idle longer than a TTL and refusing new keys past a hard cap."
+   ],
+   "useCases": [
+    "API gateways and login endpoints limiting requests per client IP or API key.",
+    "Protecting a downstream dependency (directory, licensing API) from a retry storm.",
+    "Throttling outbound calls to a vendor API with a published rate limit."
+   ],
+   "failureModes": [
+    "One limiter per key in an unbounded map: a botnet rotating source IPs grows it until the process is OOM-killed.",
+    "Keying on a spoofable header (X-Forwarded-For) lets clients pick a fresh bucket for every request.",
+    "Per-instance limiters behind a load balancer allow N × the intended rate; use a shared store (GCRA or Redis) for a global limit.",
+    "Reading the wall clock directly makes tests flaky and breaks under clock steps; inject a clock."
+   ],
+   "complexity": "O(1) per request; O(keys) memory, bounded by MaxKeys.",
+   "libs": [{"module": "golang.org/x/time", "adapter": "adapters/xrate"}],
+   "stdlib": ["sync", "time", "net/http"]
+  },
+  {
+   "id": "slidingwindow", "draft": 3, "status": "fixed",
+   "change": "The draft built the Redis score bound with string(rune(n)), which produces a Unicode character, not digits, and was a non-atomic sliding log. Replaced with a weighted two-window counter in memory and an atomic Lua script for Redis.",
+   "name": "Sliding-window counter",
+   "summary": "Approximate a true sliding window with two fixed windows: the previous window's count is weighted by how much of it still overlaps.",
+   "steps": [
+    "Split time into fixed windows of length W and keep counters for the current and previous windows.",
+    "When a request arrives, roll the windows forward if the current one has ended (a gap of two or more windows resets both).",
+    "Estimate the rate as previous × (1 - elapsed/W) + current.",
+    "Allow and increment the current counter only if the estimate is below the limit, so refused requests do not extend a lockout.",
+    "In Redis, run the whole read-check-increment as one Lua script so concurrent gateways cannot race."
+   ],
+   "useCases": [
+    "Shared rate limits across several gateway replicas (Redis-backed).",
+    "Login and password-reset throttling where a burst at a window boundary must not double the allowance.",
+    "Per-tenant quotas on a SaaS API."
+   ],
+   "failureModes": [
+    "Plain fixed windows allow 2× the limit across a boundary (limit at 0:59 plus limit at 1:00).",
+    "A sliding log (one ZSET entry per request) costs O(requests) memory per key; an attacker controls that cost.",
+    "Non-atomic multi-command checks race across replicas and over-admit under load.",
+    "Counting refused requests lets an attacker extend their own lockout, or a victim's if the key is shared."
+   ],
+   "complexity": "O(1) time and two counters per key.",
+   "libs": [{"module": "github.com/redis/go-redis/v9", "adapter": "adapters/redislog"}],
+   "stdlib": ["sync", "time", "strconv"]
+  },
+  {
+   "id": "gcra", "draft": 0, "status": "new",
+   "change": "Added: a single-value, single-key limiter that is easy to make atomic in a shared store.",
+   "name": "GCRA (Generic Cell Rate Algorithm)",
+   "summary": "A token bucket stored as one timestamp: the theoretical arrival time (TAT) of the next request.",
+   "steps": [
+    "Derive the emission interval T = period / rate and the burst tolerance τ = T × (burst - 1).",
+    "For a request at time now, compute newTAT = max(TAT, now) + T.",
+    "If newTAT - now > τ + T the request is too early: refuse and report RetryAfter = newTAT - now - τ - T.",
+    "Otherwise allow it and store TAT = newTAT. Remaining capacity falls out of the same arithmetic."
+   ],
+   "useCases": [
+    "Global rate limits in Redis or a database row, where one value per key keeps the update atomic.",
+    "ATM-style traffic policing, where the algorithm originated.",
+    "Returning accurate Retry-After and remaining-quota headers."
+   ],
+   "failureModes": [
+    "Clock skew between nodes that share the stored TAT shifts the limit; use the store's clock or tolerate skew in τ.",
+    "Integer overflow when the period is huge and the rate tiny; validate configuration.",
+    "Storing TAT without an expiry leaks keys; expire at TAT + τ."
+   ],
+   "complexity": "O(1) time, one timestamp per key.",
+   "libs": [],
+   "stdlib": ["time", "sync"]
+  },
+  {
+   "id": "leakybucket", "draft": 4, "status": "fixed",
+   "change": "uber-go/ratelimit's Take blocks and takes no context, so the in-repo pacer is context-aware with a MaxQueueDelay that sheds load instead of queueing for ever.",
+   "name": "Leaky bucket (pacer)",
+   "summary": "Release work at a strictly even rate, smoothing bursts into a steady stream.",
+   "steps": [
+    "Keep the time the next item may leave (next).",
+    "On Take, schedule the caller at max(now, next) and advance next by one interval.",
+    "If the wait would exceed MaxQueueDelay, refuse immediately rather than queue (shed load).",
+    "Sleep until the slot through an injected Sleeper, returning early if ctx is cancelled."
+   ],
+   "useCases": [
+    "Pacing API calls to a vendor with a strict per-second limit (Graph, firewall APIs).",
+    "Smoothing bulk jobs such as a mass Intune or switch configuration push so they do not spike the backend.",
+    "Shaping outbound email or SMS sends."
+   ],
+   "failureModes": [
+    "Unbounded queueing: callers pile up behind the pacer and every request times out instead of a few being refused.",
+    "A blocking Take with no context keeps goroutines alive after the client has gone.",
+    "Pacing per process while running several replicas multiplies the real rate."
+   ],
+   "complexity": "O(1) per item.",
+   "libs": [{"module": "go.uber.org/ratelimit", "adapter": "adapters/uberpacer"}],
+   "stdlib": ["context", "time", "sync"]
+  },
+  {
+   "id": "swrr", "draft": 5, "status": "fixed",
+   "change": "The draft's expected sequence was wrong and it rebuilt the balancer on every call. Weights 5/2/1 now give a,b,a,a,c,a,b,a, asserted in a test.",
+   "name": "Smooth weighted round-robin",
+   "summary": "nginx's algorithm: send traffic in proportion to weights while interleaving picks, so a heavy backend never gets long back-to-back runs.",
+   "steps": [
+    "Give every backend a current weight, starting at 0.",
+    "On each pick, add each backend's configured weight to its current weight.",
+    "Choose the backend with the highest current weight.",
+    "Subtract the total of all weights from the chosen backend's current weight.",
+    "Over one cycle of total-weight picks each backend is chosen exactly weight times."
+   ],
+   "useCases": [
+    "Reverse proxies balancing across mixed hardware generations.",
+    "Weighted traffic splits for canary releases.",
+    "Spreading outbound sessions over WAN circuits of different capacity."
+   ],
+   "failureModes": [
+    "Recreating the balancer per request resets the state and always returns the first backend.",
+    "Sharing one balancer between goroutines without a lock corrupts the weights.",
+    "Weights are static: a slow but healthy backend keeps receiving its full share (combine with health checks or P2C)."
+   ],
+   "complexity": "O(n) per pick for n backends.",
+   "libs": [],
+   "stdlib": ["sync"]
+  },
+  {
+   "id": "p2c", "draft": 6, "status": "kept",
+   "change": "Added outlier ejection so a fast-failing backend does not look idle and attract all traffic.",
+   "name": "Power of two choices (P2C)",
+   "summary": "Pick two backends at random and send the request to the less loaded one.",
+   "steps": [
+    "Track in-flight requests (or a latency EWMA) per backend with atomics.",
+    "Sample two distinct healthy backends uniformly at random.",
+    "Choose the one with fewer in-flight requests; break ties randomly.",
+    "Increment its counter and decrement it when the request completes.",
+    "Eject backends whose recent error rate crosses a threshold for a cool-off period."
+   ],
+   "useCases": [
+    "Client-side load balancing in service meshes and gRPC clients.",
+    "Spreading jobs over worker pools without a central queue.",
+    "Balancing over many backends where full least-connections scanning is too costly."
+   ],
+   "failureModes": [
+    "A backend that fails instantly has the fewest in-flight requests and attracts traffic (a black hole) unless errors eject it.",
+    "Stale load data shared between many clients causes herding onto the same backend.",
+    "A predictable or shared random seed makes choices correlated across clients."
+   ],
+   "complexity": "O(1) per pick.",
+   "libs": [],
+   "stdlib": ["math/rand/v2", "sync/atomic"]
+  },
+  {
+   "id": "breaker", "draft": 7, "status": "fixed",
+   "change": "Failure classification uses errors.Is, context cancellation is not a failure, and the gobreaker adapter maps its open-state errors to breaker.ErrOpen.",
+   "name": "Circuit breaker",
+   "summary": "Stop calling a failing dependency for a while, then probe it, instead of piling more load onto it.",
+   "steps": [
+    "Closed: run calls and count consecutive failures, as classified by IsFailure.",
+    "When failures reach the threshold, switch to Open and record the time.",
+    "Open: fail fast with ErrOpen until OpenTimeout has passed.",
+    "Half-open: let a limited number of probe calls through; a success closes the breaker, a failure reopens it.",
+    "Report state changes to metrics and logs through a callback."
+   ],
+   "useCases": [
+    "Wrapping calls to a directory, payment or licensing API from a web service.",
+    "Protecting a database during failover so connection storms do not delay recovery.",
+    "Graceful degradation: serve cached or partial data while a dependency is down."
+   ],
+   "failureModes": [
+    "Counting client errors (404, validation) or cancelled requests as failures opens the breaker on healthy dependencies.",
+    "Retrying inside the breaker without treating ErrOpen as permanent turns fail-fast back into a storm.",
+    "One breaker for many endpoints lets one bad endpoint cut off the healthy ones.",
+    "No metrics on state changes: an open breaker looks like a mystery outage."
+   ],
+   "complexity": "O(1) per call.",
+   "libs": [{"module": "github.com/sony/gobreaker/v2", "adapter": "adapters/gobreakerx"}],
+   "stdlib": ["sync", "errors", "context"]
+  },
+  {
+   "id": "syncookies", "draft": 8, "status": "fixed",
+   "change": "SYN cookies are a kernel feature, not something to reimplement in Go. The package audits the Linux settings read-only through an fs.FS and is a no-op elsewhere.",
+   "name": "SYN cookies (audit)",
+   "summary": "Under a SYN flood the kernel encodes connection state in the initial sequence number instead of keeping a half-open entry; this package checks that defence is configured.",
+   "steps": [
+    "A SYN normally creates a half-open entry in the SYN backlog; a flood fills it and real clients are refused.",
+    "With cookies, when the backlog is full the kernel replies with an ISN derived from a keyed hash of the 4-tuple, a coarse time counter and an encoded MSS.",
+    "The client's final ACK carries ISN+1; the kernel recomputes the hash, checks the time counter and rebuilds the connection.",
+    "The auditor reads net.ipv4.tcp_syncookies and related values from /proc/sys through an injected fs.FS and reports findings."
+   ],
+   "useCases": [
+    "Hardening checks in a Linux host baseline or CIS-style audit.",
+    "Validating edge proxies and load balancers before an exposed launch.",
+    "Fleet compliance reporting from a Go agent."
+   ],
+   "failureModes": [
+    "Cookies cannot carry every TCP option, so connections made under attack may lose window scaling or SACK.",
+    "Disabling cookies to 'fix' performance leaves the host open to trivial SYN floods.",
+    "Tests that read the real /proc are host-dependent; inject an fs.FS (fstest.MapFS) instead."
+   ],
+   "complexity": "Kernel: O(1) per SYN. Audit: a few file reads.",
+   "libs": [],
+   "stdlib": ["io/fs", "strconv"]
+  },
+  {
+   "id": "dijkstra", "draft": 9, "status": "kept",
+   "change": "Context-aware, rejects negative weights and bounds the search.",
+   "name": "Dijkstra shortest path",
+   "summary": "Lowest-cost path from a source in a graph with non-negative edge weights, using a priority queue.",
+   "steps": [
+    "Set the distance to the source to 0 and all others to infinity; push the source onto a min-heap.",
+    "Pop the node with the smallest tentative distance; skip it if it is stale.",
+    "For each outgoing edge, if dist[u] + w < dist[v], update dist[v], record u as v's predecessor and push v.",
+    "Stop when the destination is popped (its distance is final) or the heap is empty.",
+    "Rebuild the path by following predecessors back from the destination."
+   ],
+   "useCases": [
+    "Link-state routing (OSPF, IS-IS compute shortest-path trees this way).",
+    "Network design: cheapest path across WAN links weighted by cost or latency.",
+    "Attack-path analysis where edges carry an exploitation cost."
+   ],
+   "failureModes": [
+    "Negative weights silently give wrong answers; validate them or use Bellman-Ford.",
+    "Unbounded searches on huge graphs need a context deadline and a visit limit.",
+    "Recomputing on every request instead of caching, or recomputing incrementally when links change."
+   ],
+   "complexity": "O((V + E) log V) with a binary heap.",
+   "libs": [{"module": "gonum.org/v1/gonum", "adapter": "adapters/gonumpath"}],
+   "stdlib": ["container/heap", "context"]
+  }
+ ]
+}

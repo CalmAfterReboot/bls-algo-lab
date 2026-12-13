@@ -1,0 +1,190 @@
+{
+ "slug": "graphs",
+ "order": 3,
+ "title": "Identity, Access & Graph Analysis",
+ "short": "Identity & Graphs",
+ "color": "#a78bfa",
+ "summary": "Attack-path discovery, nested-group cycle detection, blast-radius clustering, relationship-based access control and network topology analysis.",
+ "entries": [
+  {
+   "id": "bfs", "draft": 29, "status": "kept",
+   "change": "Adds hard limits (depth, visited nodes) and ctx checks so a hostile or huge directory graph cannot run unbounded.",
+   "name": "Breadth-first search (attack paths, blast radius)",
+   "summary": "Explore a graph level by level; the first time a node is reached is via a fewest-hop path.",
+   "steps": [
+    "Push the start node onto a FIFO queue and mark it visited.",
+    "Pop a node, and for each unvisited neighbour record its parent, mark it visited and enqueue it.",
+    "Stop when the target is dequeued (shortest path found), the queue empties, or a limit is hit.",
+    "Rebuild the path by walking parents back from the target.",
+    "For blast radius, collect every node within depth d instead of stopping at a target."
+   ],
+   "useCases": [
+    "Shortest privilege-escalation path from a user to Domain Admins or Global Administrator (BloodHound-style).",
+    "Blast radius of a compromised account, service principal or device.",
+    "Hop counts in network topology and dependency maps."
+   ],
+   "failureModes": [
+    "No visited set: cycles make BFS loop for ever.",
+    "No depth or node cap on graphs with millions of edges: memory spike or timeout in an API call.",
+    "Ignoring edge direction (memberOf vs member) produces paths that do not exist."
+   ],
+   "complexity": "O(V + E) time and O(V) memory.",
+   "libs": [],
+   "stdlib": ["context"]
+  },
+  {
+   "id": "cycles", "draft": 30, "status": "kept",
+   "change": "Iterative (explicit stack) so deep nesting cannot overflow the goroutine stack, and returns the cycle path.",
+   "name": "Three-colour DFS cycle detection",
+   "summary": "Depth-first search with white/grey/black marks; reaching a grey node means a cycle.",
+   "steps": [
+    "All nodes start white (unvisited).",
+    "Visiting a node turns it grey (on the current path) and pushes it with an iterator over its edges.",
+    "An edge to a grey node is a back edge: the nodes between it and the top of the stack form a cycle.",
+    "When all edges are done, turn the node black (finished) and pop it.",
+    "Repeat from every remaining white node."
+   ],
+   "useCases": [
+    "Circular nested groups in AD or Entra ID that break tooling and access reviews.",
+    "Circular dependencies in Terraform modules, CI jobs or package imports.",
+    "Deadlock detection in wait-for graphs."
+   ],
+   "failureModes": [
+    "Recursive DFS on a 100,000-deep chain overflows the stack.",
+    "Two colours (visited or not) cannot tell a cycle from a diamond and report false cycles.",
+    "Stopping at the first cycle when the operator needs all of them; use SCCs for that."
+   ],
+   "complexity": "O(V + E).",
+   "libs": [],
+   "stdlib": []
+  },
+  {
+   "id": "scc", "draft": 31, "status": "kept",
+   "change": "Iterative Tarjan with explicit stacks; gonum topo adapter for production graphs.",
+   "name": "Tarjan's strongly connected components",
+   "summary": "Partition a directed graph into maximal groups in which every node can reach every other.",
+   "steps": [
+    "DFS assigns each node an index (visit order) and a low-link (smallest index reachable).",
+    "Push nodes onto a stack as they are visited.",
+    "After exploring a neighbour, low[u] = min(low[u], low[v]); for a neighbour still on the stack, low[u] = min(low[u], index[v]).",
+    "When low[u] == index[u], pop the stack down to u: those nodes are one SCC.",
+    "Every node is pushed and popped once."
+   ],
+   "useCases": [
+    "Finding clusters of mutually nested groups or roles to flatten.",
+    "Condensing a dependency graph into a DAG before topological ordering.",
+    "Finding routing loops and reachability islands."
+   ],
+   "failureModes": [
+    "Recursive implementations overflow on large graphs.",
+    "Treating a big SCC as a bug list without context: some cycles are intentional (mutual trust).",
+    "Running on undirected data loses meaning; every connected component becomes one SCC."
+   ],
+   "complexity": "O(V + E).",
+   "libs": [{"module": "gonum.org/v1/gonum", "adapter": "adapters/gonumtopo"}],
+   "stdlib": []
+  },
+  {
+   "id": "unionfind", "draft": 32, "status": "kept",
+   "change": "Union by size with path halving; Clusterer groups accounts that share attributes.",
+   "name": "Union-find (disjoint set)",
+   "summary": "Merge items into groups and ask whether two items are in the same group in near-constant time.",
+   "steps": [
+    "Each item starts as its own root (parent[i] = i, size 1).",
+    "Find: follow parents to the root, halving the path as you go (parent[i] = parent[parent[i]]).",
+    "Union: find both roots; attach the smaller tree under the larger one.",
+    "Two items are connected if their roots are equal."
+   ],
+   "useCases": [
+    "Clustering accounts that share a phone number, device or recovery email (identity fraud).",
+    "Kruskal's minimum spanning tree.",
+    "Grouping alerts that share an indicator into one incident."
+   ],
+   "failureModes": [
+    "No union by size or rank: trees degrade into long chains and finds become O(n).",
+    "Cannot split groups: deletions need a rebuild.",
+    "A very common attribute (a shared office phone) merges everything into one giant cluster; ignore high-frequency keys."
+   ],
+   "complexity": "O(α(n)) amortised per operation (inverse Ackermann, effectively constant).",
+   "libs": [],
+   "stdlib": []
+  },
+  {
+   "id": "rebac", "draft": 33, "status": "fixed",
+   "change": "Tuples are versioned by revision so checks can be evaluated 'at least as fresh as' a write (Zanzibar zookies); recursion depth is capped; OpenFGA adapter in heavy/openfga.",
+   "name": "Zanzibar-style ReBAC",
+   "summary": "Authorise by walking relationship tuples such as document:budget#viewer@group:finance#member.",
+   "steps": [
+    "Store tuples (object, relation, subject), where a subject may itself be a userset (group:finance#member).",
+    "Define rewrite rules, for example 'viewer includes editor' and 'viewer includes parent folder's viewer'.",
+    "Check(user, relation, object): look for a direct tuple, else expand the rewrites and usersets recursively.",
+    "Stop at a depth limit and treat hitting it as a deny.",
+    "Evaluate at a revision no older than the client's last write, so a just-revoked permission does not linger."
+   ],
+   "useCases": [
+    "Document, folder and project sharing models.",
+    "Multi-tenant SaaS with organisations, teams and resources.",
+    "Fine-grained authorisation for internal tools beyond flat RBAC roles."
+   ],
+   "failureModes": [
+    "The new-enemy problem: checking stale data after a revoke grants access that was just removed.",
+    "Unbounded recursion through deep or cyclic usersets: latency spikes or stack exhaustion.",
+    "Fail-open on errors or timeouts; authorisation must fail closed."
+   ],
+   "complexity": "O(tuples visited), bounded by the depth limit; production systems add caching.",
+   "libs": [{"module": "github.com/openfga/go-sdk", "adapter": "heavy/openfga"}],
+   "stdlib": ["sync", "context"]
+  },
+  {
+   "id": "mst", "draft": 34, "status": "kept",
+   "change": "Kruskal reuses the in-repo union-find.",
+   "name": "Minimum spanning tree (Kruskal)",
+   "summary": "Connect every node with the lowest total edge cost and no cycles.",
+   "steps": [
+    "Sort all edges by weight, ascending.",
+    "Start with every node in its own set.",
+    "For each edge, if its ends are in different sets, add it to the tree and union the sets.",
+    "Stop after V-1 edges; if fewer were added the graph is disconnected (a spanning forest)."
+   ],
+   "useCases": [
+    "Cheapest set of links to connect sites in a WAN or campus design.",
+    "Loop-free topology reasoning (Spanning Tree Protocol builds a different, root-based tree, but the idea is related).",
+    "Clustering: cut the heaviest MST edges to split groups."
+   ],
+   "failureModes": [
+    "An MST has no redundancy: one link failure partitions the network. Add redundancy deliberately.",
+    "Treating Spanning Tree Protocol as an MST: STP minimises path cost to a root bridge, not total cost.",
+    "Ignoring disconnected input and reporting a partial tree as complete."
+   ],
+   "complexity": "O(E log E).",
+   "libs": [{"module": "gonum.org/v1/gonum", "adapter": "adapters/gonumpath"}],
+   "stdlib": ["slices"]
+  },
+  {
+   "id": "maxflow", "draft": 35, "status": "fixed",
+   "change": "The draft called gonum/graph/flow, which only computes dominators. The in-repo version is Edmonds-Karp with min-cut edges; the adapter uses gonum's network.MaxFlowDinic (added in gonum v0.17.0).",
+   "name": "Max-flow / min-cut (Edmonds-Karp)",
+   "summary": "The most that can flow from source to sink, and the cheapest set of edges whose removal disconnects them.",
+   "steps": [
+    "Start with zero flow; the residual capacity of an edge is capacity minus flow, plus a reverse edge for undoing flow.",
+    "BFS in the residual graph for a shortest augmenting path from source to sink.",
+    "Push the bottleneck capacity along that path and update residual capacities.",
+    "Repeat until no augmenting path exists; the total pushed is the maximum flow.",
+    "The min cut is the set of edges from nodes reachable from the source in the final residual graph to nodes that are not."
+   ],
+   "useCases": [
+    "Finding the smallest set of accounts, groups or links to remove to cut every attack path to a tier-0 asset.",
+    "Network capacity planning between two sites.",
+    "Bipartite matching (assigning jobs to workers)."
+   ],
+   "failureModes": [
+    "DFS-based augmenting (plain Ford-Fulkerson) can take time proportional to the flow value; BFS bounds it.",
+    "Forgetting reverse residual edges gives a non-maximal flow.",
+    "Unit capacities matter: for 'fewest edges to cut' every edge must have capacity 1."
+   ],
+   "complexity": "Edmonds-Karp O(V·E²); Dinic O(V²·E).",
+   "libs": [{"module": "gonum.org/v1/gonum", "adapter": "adapters/gonumnetwork"}],
+   "stdlib": ["context"]
+  }
+ ]
+}

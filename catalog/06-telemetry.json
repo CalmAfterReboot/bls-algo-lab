@@ -1,0 +1,192 @@
+{
+ "slug": "telemetry",
+ "order": 6,
+ "title": "Parsing, Streaming & Telemetry",
+ "short": "Parsing & Telemetry",
+ "color": "#fb923c",
+ "summary": "Linear-time regex, state-machine parsers, heavy-hitter sketches, streaming percentiles, sampling, bounded JSON decoding and smoothing.",
+ "entries": [
+  {
+   "id": "re2scan", "draft": 54, "status": "fixed",
+   "change": "The draft's JSON-escaped \\b turned into a backspace byte inside the pattern. Patterns are compiled in a constructor (no package-level regexps), inputs are length-capped and RE2's linear-time guarantee is explained.",
+   "name": "Linear-time regex (RE2)",
+   "summary": "Go's regexp compiles to an automaton simulated in time linear in the input, so a crafted string cannot trigger catastrophic backtracking.",
+   "steps": [
+    "Parse the pattern and compile it to a program for a Thompson NFA.",
+    "Simulate all NFA states at once while reading each input byte (or use a one-pass or DFA-like fast path).",
+    "No backtracking means time is O(pattern × input) whatever the input.",
+    "Features that need backtracking (back-references, look-around) are not supported by design.",
+    "Bound input length and match counts as well, because linear can still be large."
+   ],
+   "useCases": [
+    "Parsing syslog, firewall and web logs from untrusted sources.",
+    "Input validation in APIs.",
+    "Detection rules in log pipelines."
+   ],
+   "failureModes": [
+    "Backtracking engines (PCRE-style) can take exponential time on patterns like (a+)+$ — ReDoS.",
+    "Compiling a regexp per call or per line wastes CPU; compile once in a constructor.",
+    "Escaping errors when patterns are stored in JSON or YAML (\\b becomes a backspace).",
+    "Unbounded input: linear time on a 1 GB line is still too long."
+   ],
+   "complexity": "O(m · n) for pattern size m and input length n.",
+   "libs": [],
+   "stdlib": ["regexp"]
+  },
+  {
+   "id": "lexer", "draft": 55, "status": "kept",
+   "change": "State-function lexer for FortiOS-style configuration with a depth-limited strict parser; an error token is followed by EOF so consumers cannot spin.",
+   "name": "State-function lexer and parser",
+   "summary": "Tokenise structured text with a state machine where each state is a function that returns the next state.",
+   "steps": [
+    "The lexer holds input, position and a channel or slice of tokens.",
+    "Each state function consumes characters (keyword, quoted string, newline) and emits a token, then returns the next state.",
+    "The run loop calls state functions until one returns nil.",
+    "The parser consumes tokens with a small grammar (config, edit, set, next, end), tracking nesting depth.",
+    "On error, emit an error token followed by EOF and stop."
+   ],
+   "useCases": [
+    "Parsing firewall, switch and router configuration for audit and drift detection.",
+    "Template and DSL engines (Go's text/template uses this design).",
+    "Protocol parsers for line-oriented formats."
+   ],
+   "failureModes": [
+    "Regex-only parsing of nested configuration breaks on quoting and nesting.",
+    "No nesting-depth limit: crafted input exhausts memory or stack.",
+    "After an error the lexer keeps emitting and the consumer loops for ever."
+   ],
+   "complexity": "O(n) in input length.",
+   "libs": [],
+   "stdlib": ["strings", "unicode/utf8"]
+  },
+  {
+   "id": "countmin", "draft": 57, "status": "kept",
+   "change": "Conservative update, periodic decay and a Top-K tracker.",
+   "name": "Count-Min sketch and top-K",
+   "summary": "Estimate the frequency of any item in a stream using a small fixed grid of counters; estimates never undercount.",
+   "steps": [
+    "Allocate d rows of w counters, with w = e/ε and d = ln(1/δ).",
+    "To add an item, hash it once per row and increment those d counters (conservative update: only those equal to the current minimum).",
+    "Estimate = the minimum of the item's d counters; error ≤ ε × total with probability 1 - δ.",
+    "Keep a small heap of the current top-K estimates to report heavy hitters.",
+    "Halve all counters periodically so old traffic fades."
+   ],
+   "useCases": [
+    "Top talkers by source IP or destination in NetFlow and firewall logs.",
+    "Detecting hot keys in caches and databases.",
+    "Abuse detection: accounts or IPs with abnormal request counts."
+   ],
+   "failureModes": [
+    "Too narrow a sketch: collisions inflate counts for rare items.",
+    "No decay: yesterday's heavy hitter stays on top.",
+    "Attackers who know the hash functions can inflate a victim's count; seed hashes per instance."
+   ],
+   "complexity": "O(d) per update and query; O(d · w) memory.",
+   "libs": [],
+   "stdlib": ["hash/maphash", "container/heap"]
+  },
+  {
+   "id": "hdr", "draft": 58, "status": "kept",
+   "change": "Log-linear bucketing with bounded relative error and lossless merge; HdrHistogram adapter.",
+   "name": "HDR histogram (latency percentiles)",
+   "summary": "Record values across a huge range in fixed memory with a bounded relative error, then read any percentile.",
+   "steps": [
+    "Split the value range into power-of-two magnitudes.",
+    "Split each magnitude linearly into 2^p sub-buckets; p sets the precision (for example 2-3 significant digits).",
+    "Record a value by computing its bucket index from the bit length and the top bits, then incrementing a counter.",
+    "Percentile: walk buckets accumulating counts until reaching the rank.",
+    "Histograms with the same layout merge by adding counters."
+   ],
+   "useCases": [
+    "p50/p99/p99.9 latency in services and load tests.",
+    "Aggregating latency across many servers exactly.",
+    "SLO measurement and canary analysis."
+   ],
+   "failureModes": [
+    "Averaging percentiles from different hosts is wrong; merge histograms instead.",
+    "Coordinated omission: a load generator that waits for slow responses under-records latency.",
+    "Values outside the configured range are dropped or clamped; size it for timeouts."
+   ],
+   "complexity": "O(1) record; O(buckets) percentile query; memory fixed by range and precision.",
+   "libs": [{"module": "github.com/HdrHistogram/hdrhistogram-go", "adapter": "adapters/hdrhistogram"}],
+   "stdlib": ["math/bits"]
+  },
+  {
+   "id": "reservoir", "draft": 59, "status": "kept",
+   "change": "Algorithm R with an injected random source.",
+   "name": "Reservoir sampling",
+   "summary": "Keep a uniform random sample of k items from a stream of unknown length in O(k) memory.",
+   "steps": [
+    "Put the first k items in the reservoir.",
+    "For item i (counting from 1) with i > k, pick j uniformly in [1, i].",
+    "If j ≤ k, replace reservoir slot j with the item.",
+    "At any point every item seen so far is in the reservoir with probability k/i."
+   ],
+   "useCases": [
+    "Keeping example log lines or traces per error class.",
+    "Sampling packets or flows for deep inspection.",
+    "Uniform samples for dashboards from unbounded streams."
+   ],
+   "failureModes": [
+    "Sampling the first N items instead: biased towards the start of the stream.",
+    "A shared, locked random source becomes a contention point at high rates.",
+    "Uniform sampling misses rare but important events; keep those separately."
+   ],
+   "complexity": "O(1) per item, O(k) memory.",
+   "libs": [],
+   "stdlib": ["math/rand/v2"]
+  },
+  {
+   "id": "jsonstream", "draft": 60, "status": "kept",
+   "change": "Decode[T] walks arrays or NDJSON record by record with byte and record-count limits and optional unknown-field rejection. The research report names encoding/json/jsontext (Go 1.27) as a newer option; not verified here because the sandbox only had Go 1.24.",
+   "name": "Streaming JSON decoding",
+   "summary": "Decode huge JSON exports one record at a time instead of loading the whole document into memory.",
+   "steps": [
+    "Wrap the reader in a size limit.",
+    "Read the opening token with json.Decoder.Token and check it is '['; or treat the input as newline-delimited JSON.",
+    "While dec.More(), Decode the next element into a typed struct, call the handler, and drop it.",
+    "Reject unknown fields if the schema is strict, and check ctx between records.",
+    "Read the closing ']' and make sure nothing follows."
+   ],
+   "useCases": [
+    "Processing multi-gigabyte directory, Intune or SIEM exports.",
+    "Ingesting NDJSON log streams.",
+    "Importing API dumps without memory spikes."
+   ],
+   "failureModes": [
+    "json.Unmarshal on a multi-gigabyte body: the process is OOM-killed.",
+    "No size limit on request bodies (http.MaxBytesReader).",
+    "Decoding into map[string]any for every record is slow and loses type checks."
+   ],
+   "complexity": "O(n) time, O(largest record) memory.",
+   "libs": [],
+   "stdlib": ["encoding/json", "io"]
+  },
+  {
+   "id": "ewma", "draft": 61, "status": "kept",
+   "change": "Half-life configuration, time-decayed variant for irregular samples and an anomaly detector using EW variance.",
+   "name": "EWMA (exponentially weighted moving average)",
+   "summary": "Smooth a noisy metric with one number per series: new = α × sample + (1 - α) × old.",
+   "steps": [
+    "Choose α, or derive it from a half-life: α = 1 - 2^(-1/halfLife samples).",
+    "Initialise with the first sample.",
+    "Update: avg += α × (sample - avg).",
+    "For irregular sampling, use α = 1 - exp(-Δt / τ) per update.",
+    "Track EW variance the same way and flag samples more than z deviations from the average."
+   ],
+   "useCases": [
+    "Load and latency smoothing for load balancers (Linux load average is an EWMA).",
+    "Baselining interface throughput and alerting on deviations.",
+    "Adaptive timeouts (TCP's RTT estimator is an EWMA)."
+   ],
+   "failureModes": [
+    "α too high: no smoothing; too low: slow to react to real changes.",
+    "Fixed α with irregular sample intervals weights samples wrongly.",
+    "Starting at 0 instead of the first sample gives a long false ramp-up."
+   ],
+   "complexity": "O(1) time and memory per series.",
+   "libs": [],
+   "stdlib": ["math", "time"]
+  }
+ ]
+}

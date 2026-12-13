@@ -1,0 +1,445 @@
+{
+ "note": "Sources retrieved by the research task run in this conversation (Nov 2026). They were cited in its report; they were not re-opened while the code was written. Library signatures were instead checked against library source at the pinned tags (see each adapter's doc comment and docs/VERIFICATION.md).",
+ "byDraftEntry": {
+  "1": [
+   {
+    "title": "Folder Path",
+    "url": "https://mirrors.mit.edu/ubuntu-ports/pool/universe/g/golang-github-gaissmai-bart"
+   },
+   {
+    "title": "bart package - github.com/gaissmai/bart - Go Packages",
+    "url": "https://pkg.go.dev/github.com/gaissmai/bart"
+   }
+  ],
+  "2": [],
+  "3": [
+   {
+    "title": "redis package - github.com/redis/go-redis/v9 - Go Packages",
+    "url": "https://pkg.go.dev/github.com/redis/go-redis/v9"
+   },
+   {
+    "title": "go-redis/sortedset_commands.go at master · redis/go-redis · GitHub",
+    "url": "https://github.com/redis/go-redis/blob/master/sortedset_commands.go"
+   },
+   {
+    "title": "go-redis/script.go at master · redis/go-redis · GitHub",
+    "url": "https://github.com/redis/go-redis/blob/master/script.go"
+   },
+   {
+    "title": "redis package - github.com/go-redis/redis/v9 - Go Packages",
+    "url": "https://pkg.go.dev/github.com/go-redis/redis/v9"
+   },
+   {
+    "title": "[Optimization suggestions] Script.Run func · Issue #3186 · redis/go-redis · GitHub",
+    "url": "https://github.com/redis/go-redis/issues/3186"
+   }
+  ],
+  "4": [],
+  "5": [
+   {
+    "title": "weighted package - github.com/smallnest/weighted - Go Packages",
+    "url": "https://pkg.go.dev/github.com/smallnest/weighted"
+   },
+   {
+    "title": "weighted package - github.com/0i/weighted - Go Packages",
+    "url": "https://pkg.go.dev/github.com/0i/weighted"
+   },
+   {
+    "title": "weighted/smooth_weighted.go at master · smallnest/weighted · GitHub",
+    "url": "https://github.com/smallnest/weighted/blob/master/smooth_weighted.go"
+   }
+  ],
+  "6": [
+   {
+    "title": "Go 1.27 Release Notes - The Go Programming Language",
+    "url": "https://go.dev/doc/go1.27"
+   }
+  ],
+  "7": [],
+  "8": [],
+  "9": [
+   {
+    "title": "graph package - gonum.org/v1/gonum/graph - Go Packages",
+    "url": "https://pkg.go.dev/gonum.org/v1/gonum/graph"
+   },
+   {
+    "title": "package graph - gonum.org/v1/gonum/graph - godocs.io",
+    "url": "https://godocs.io/gonum.org/v1/gonum/graph"
+   }
+  ],
+  "10": [
+   {
+    "title": "Password Storage - OWASP Cheat Sheet Series",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
+   },
+   {
+    "title": "Password Storage Cheat Sheet Introduction",
+    "url": "https://raw.githubusercontent.com/OWASP/CheatSheetSeries/master/cheatsheets/Password_Storage_Cheat_Sheet.md"
+   },
+   {
+    "title": "Argon2 vs Bcrypt vs Scrypt vs PBKDF2: 2026 Benchmarks",
+    "url": "https://guptadeepak.com/the-complete-guide-to-password-hashing-argon2-vs-bcrypt-vs-scrypt-vs-pbkdf2-2026/"
+   }
+  ],
+  "11": [
+   {
+    "title": "Go 1.26 Release Notes - The Go Programming Language",
+    "url": "https://tip.golang.org/doc/go1.26"
+   }
+  ],
+  "12": [
+   {
+    "title": "package hkdf - crypto",
+    "url": "https://go.dev/src/crypto/hkdf/hkdf.go"
+   },
+   {
+    "title": "hkdf package - crypto/hkdf - Go Packages",
+    "url": "https://pkg.go.dev/crypto/hkdf"
+   }
+  ],
+  "13": [],
+  "14": [
+   {
+    "title": "rand package - crypto/rand - Go Packages",
+    "url": "https://pkg.go.dev/crypto/rand"
+   }
+  ],
+  "15": [
+   {
+    "title": "Go 1.24 Release Notes - The Go Programming Language",
+    "url": "https://go.dev/doc/go1.24"
+   }
+  ],
+  "16": [],
+  "17": [
+   {
+    "title": "Go 1.26 Release Notes - The Go Programming Language",
+    "url": "https://go.dev/doc/go1.26"
+   }
+  ],
+  "20": [
+   {
+    "title": "mlkem package - crypto/mlkem - Go Packages",
+    "url": "https://pkg.go.dev/crypto/mlkem"
+   },
+   {
+    "title": "Package mlkem - The Go Programming Language",
+    "url": "https://go.dev/pkg/crypto/mlkem/?m=old"
+   }
+  ],
+  "21": [],
+  "22": [],
+  "23": [],
+  "24": [],
+  "25": [],
+  "26": [
+   {
+    "title": "shamir package - github.com/openbao/openbao/sdk/v2/helper/shamir - Go Packages",
+    "url": "https://pkg.go.dev/github.com/openbao/openbao/sdk/v2/helper/shamir"
+   }
+  ],
+  "27": [],
+  "28": [
+   {
+    "title": "Go 1.27 Release Notes - The Go Programming Language",
+    "url": "https://go.dev/doc/go1.27"
+   }
+  ],
+  "29": [],
+  "32": [],
+  "33": [],
+  "34": [],
+  "35": [
+   {
+    "title": "flow package - gonum.org/v1/gonum/graph/flow - Go Packages",
+    "url": "https://pkg.go.dev/gonum.org/v1/gonum/graph/flow"
+   },
+   {
+    "title": "graph package - gonum.org/v1/gonum/graph - Go Packages",
+    "url": "https://pkg.go.dev/gonum.org/v1/gonum/graph"
+   },
+   {
+    "title": "network package - gonum.org/v1/gonum/graph/network - Go Packages",
+    "url": "https://pkg.go.dev/gonum.org/v1/gonum/graph/network"
+   },
+   {
+    "title": "go-graphalgo — Graph algorithms, in pure Go. Planned, wave 3.",
+    "url": "https://go-graphalgo.github.io/"
+   }
+  ],
+  "36": [],
+  "37": [
+   {
+    "title": "pebble package - github.com/cockroachdb/pebble/v2 - Go Packages",
+    "url": "https://pkg.go.dev/github.com/cockroachdb/pebble/v2"
+   },
+   {
+    "title": "pebble package - github.com/cockroachdb/pebble - Go Packages",
+    "url": "https://pkg.go.dev/github.com/cockroachdb/pebble"
+   },
+   {
+    "title": "cockroachdb/pebble: Go key-value store guide",
+    "url": "https://hysenlabs.com/projects/cockroachdb-pebble"
+   }
+  ],
+  "38": [],
+  "39": [],
+  "40": [],
+  "41": [],
+  "42": [
+   {
+    "title": "Go 1.24 Release Notes - The Go Programming Language",
+    "url": "https://go.dev/doc/go1.24"
+   }
+  ],
+  "43": [],
+  "44": [],
+  "45": [],
+  "46": [],
+  "47": [],
+  "48": [],
+  "49": [
+   {
+    "title": "concurrency package - go.etcd.io/etcd/client/v3/concurrency - Go Packages",
+    "url": "https://pkg.go.dev/go.etcd.io/etcd/client/v3/concurrency"
+   },
+   {
+    "title": "etcd versus other key-value stores",
+    "url": "https://etcd.io/docs/v3.5/learning/why/"
+   },
+   {
+    "title": "How to do distributed locking — Martin Kleppmann’s blog",
+    "url": "https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html"
+   },
+   {
+    "title": "Implementing Distributed Locks Correctly",
+    "url": "https://medium.com/towardsdev/implementing-distributed-locks-correctly-5a35179422a6"
+   },
+   {
+    "title": "Distributed Locks, Leases and Fencing Tokens: Redlock Critiq",
+    "url": "https://iotdigitaltwinplm.com/distributed-locks-leases-fencing-tokens-redlock-critique-zookeeper-etcd-correctness-2026/"
+   },
+   {
+    "title": "etcd2topo: keep a lock's lease alive until it is unlocked by migue · Pull Request #21641 · vitessio/vitess · GitHub",
+    "url": "https://github.com/vitessio/vitess/pull/21641"
+   }
+  ],
+  "50": [],
+  "51": [],
+  "52": [],
+  "53": [],
+  "54": [],
+  "55": [],
+  "56": [],
+  "57": [],
+  "58": [],
+  "59": [],
+  "60": [
+   {
+    "title": "Go 1.27 Release Notes - The Go Programming Language",
+    "url": "https://go.dev/doc/go1.27"
+   }
+  ],
+  "61": [],
+  "62": [],
+  "63": [],
+  "64": [],
+  "65": [],
+  "66": [],
+  "67": [
+   {
+    "title": "[perf] benchmath: new package of opinionated benchmark statistics",
+    "url": "https://groups.google.com/g/golang-codereviews/c/L0tSSojOxdg"
+   },
+   {
+    "title": "stats package - github.com/aclements/go-moremath/stats - Go Packages",
+    "url": "https://pkg.go.dev/github.com/aclements/go-moremath/stats"
+   }
+  ],
+  "68": [],
+  "69": [
+   {
+    "title": "Releases · klauspost/compress · GitHub",
+    "url": "https://github.com/klauspost/compress/releases"
+   },
+   {
+    "title": "GitHub - klauspost/compress: Optimized Go Compression Packages · GitHub",
+    "url": "https://github.com/klauspost/compress"
+   },
+   {
+    "title": "GO-2026-5841 - Go Packages",
+    "url": "https://pkg.go.dev/vuln/GO-2026-5841"
+   },
+   {
+    "title": "Vulnerability Reports - Go Packages",
+    "url": "https://pkg.go.dev/vuln/list"
+   },
+   {
+    "title": "GO-2026-6865 - Go Packages",
+    "url": "https://pkg.go.dev/vuln/GO-2026-6865"
+   }
+  ],
+  "70": [
+   {
+    "title": "GitHub - klauspost/compress: Optimized Go Compression Packages · GitHub",
+    "url": "https://github.com/klauspost/compress"
+   },
+   {
+    "title": "GO-2026-5841 - Go Packages",
+    "url": "https://pkg.go.dev/vuln/GO-2026-5841"
+   }
+  ],
+  "71": [
+   {
+    "title": "GitHub - klauspost/compress: Optimized Go Compression Packages · GitHub",
+    "url": "https://github.com/klauspost/compress"
+   }
+  ],
+  "72": [],
+  "73": [],
+  "74": [],
+  "75": [],
+  "76": [
+   {
+    "title": "otter package - github.com/maypok86/otter/v2 - Go Packages",
+    "url": "https://pkg.go.dev/github.com/maypok86/otter/v2"
+   }
+  ],
+  "77": [],
+  "78": [],
+  "79": [],
+  "80": [
+   {
+    "title": "backoff package - github.com/cenkalti/backoff/v5 - Go Packages",
+    "url": "https://pkg.go.dev/github.com/cenkalti/backoff/v5"
+   },
+   {
+    "title": "backoff/retry.go at v5 · cenkalti/backoff · GitHub",
+    "url": "https://github.com/cenkalti/backoff/blob/v5/retry.go"
+   },
+   {
+    "title": "tooling: three hand-written retry loops and three copies of the timer wait · Issue #544 · tekmora/20-watts-was-enough · GitHub",
+    "url": "https://github.com/tekmora/20-watts-was-enough/issues/544"
+   },
+   {
+    "title": "chore(deps)!: cenkalti/backoff major version bump v4 → v7 by platex-rehor-bot · Pull Request #1178 · RedHatInsights/entitlements-api-go · GitHub",
+    "url": "https://github.com/RedHatInsights/entitlements-api-go/pull/1178"
+   },
+   {
+    "title": "[Go] Startup JWKS discovery should retry with backoff · Issue #1512 · rossvideo/Catena · GitHub",
+    "url": "https://github.com/rossvideo/Catena/issues/1512"
+   },
+   {
+    "title": "chore(store): drop cenkalti/backoff dependency by Benehiko · Pull Request #717 · docker/secrets-engine · GitHub",
+    "url": "https://github.com/docker/secrets-engine/pull/717"
+   }
+  ],
+  "81": [],
+  "82": [
+   {
+    "title": "Go Version History — Every Release of the Go Programming Language",
+    "url": "https://mungomash.com/software/go/versions/"
+   }
+  ],
+  "83": [],
+  "84": [],
+  "toolchain": [
+   {
+    "title": "Release History - The Go Programming Language",
+    "url": "https://go.dev/doc/devel/release"
+   },
+   {
+    "title": "Go Release and Support Timeline - Release History, the Release Policy, and the Go 1 Compatibility Promise",
+    "url": "https://hidekazu-konishi.com/entry/go_release_and_support_timeline.html"
+   },
+   {
+    "title": "Go 1.27 Release Notes - The Go Programming Language",
+    "url": "https://go.dev/doc/go1.27"
+   },
+   {
+    "title": "Go: bump klauspost/compress past the zstd two-block-frame advisory by knutwannheden · Pull Request #9484 · openrewrite/rewrite · GitHub",
+    "url": "https://github.com/openrewrite/rewrite/pull/9484"
+   },
+   {
+    "title": "Go 1.24 Release Notes - The Go Programming Language",
+    "url": "https://go.dev/doc/go1.24"
+   },
+   {
+    "title": "Go Version Guide",
+    "url": "https://stevenpg.com/references/go-version-guide/"
+   },
+   {
+    "title": "rand package - crypto/rand - Go Packages",
+    "url": "https://pkg.go.dev/crypto/rand"
+   },
+   {
+    "title": "Go Version History — Every Release of the Go Programming Language",
+    "url": "https://mungomash.com/software/go/versions/"
+   },
+   {
+    "title": "Go 1.26 Release Notes - The Go Programming Language",
+    "url": "https://go.dev/doc/go1.26"
+   },
+   {
+    "title": "Go 1.26 Release Notes - The Go Programming Language",
+    "url": "https://tip.golang.org/doc/go1.26"
+   },
+   {
+    "title": "Go release tracker",
+    "url": "https://golangy.com/releases"
+   }
+  ],
+  "libraries": [
+   {
+    "title": "graph package - gonum.org/v1/gonum/graph - Go Packages",
+    "url": "https://pkg.go.dev/gonum.org/v1/gonum/graph"
+   },
+   {
+    "title": "package graph - gonum.org/v1/gonum/graph - godocs.io",
+    "url": "https://godocs.io/gonum.org/v1/gonum/graph"
+   },
+   {
+    "title": "redis package - github.com/redis/go-redis/v9 - Go Packages",
+    "url": "https://pkg.go.dev/github.com/redis/go-redis/v9"
+   },
+   {
+    "title": "weighted package - github.com/smallnest/weighted - Go Packages",
+    "url": "https://pkg.go.dev/github.com/smallnest/weighted"
+   },
+   {
+    "title": "shamir package - github.com/openbao/openbao/sdk/v2/helper/shamir - Go Packages",
+    "url": "https://pkg.go.dev/github.com/openbao/openbao/sdk/v2/helper/shamir"
+   },
+   {
+    "title": "pebble package - github.com/cockroachdb/pebble/v2 - Go Packages",
+    "url": "https://pkg.go.dev/github.com/cockroachdb/pebble/v2"
+   },
+   {
+    "title": "concurrency package - go.etcd.io/etcd/client/v3/concurrency - Go Packages",
+    "url": "https://pkg.go.dev/go.etcd.io/etcd/client/v3/concurrency"
+   },
+   {
+    "title": "[perf] benchmath: new package of opinionated benchmark statistics",
+    "url": "https://groups.google.com/g/golang-codereviews/c/L0tSSojOxdg"
+   }
+  ],
+  "standards": [
+   {
+    "title": "Go Version Guide",
+    "url": "https://stevenpg.com/references/go-version-guide/"
+   },
+   {
+    "title": "Go 1.27 Release Notes - The Go Programming Language",
+    "url": "https://go.dev/doc/go1.27"
+   },
+   {
+    "title": "chore(store): drop cenkalti/backoff dependency by Benehiko · Pull Request #717 · docker/secrets-engine · GitHub",
+    "url": "https://github.com/docker/secrets-engine/pull/717"
+   },
+   {
+    "title": "Go 1.24 Release Notes - The Go Programming Language",
+    "url": "https://go.dev/doc/go1.24"
+   }
+  ]
+ }
+}

@@ -1,0 +1,292 @@
+{
+ "note": "Read from upstream source on 2026-11-25. Not compiled in the authoring sandbox: run `make tidy && make verify && make vuln` locally.",
+ "libraries": {
+  "github.com/HdrHistogram/hdrhistogram-go": {
+   "version": "v1.4.0",
+   "commitDate": "2026-10-08",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/Masterminds/semver/v3": {
+   "version": "v3.5.0",
+   "commitDate": "2026-04-30",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/RoaringBitmap/roaring/v2": {
+   "version": "v2.30.0",
+   "commitDate": "2026-10-19",
+   "licence": "Apache-2.0",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/aclements/go-moremath": {
+   "version": "v0.0.0-20241023150245-c8bbc672ef66",
+   "commitDate": "2024-10-23",
+   "licence": "BSD-3-Clause",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/agnivade/levenshtein": {
+   "version": "v1.2.2",
+   "commitDate": "2026-10-17",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/andybalholm/brotli": {
+   "version": "v1.3.0",
+   "commitDate": "2026-11-09",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/axiomhq/hyperloglog": {
+   "version": "v0.3.0",
+   "commitDate": "2026-09-14",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/bits-and-blooms/bloom/v3": {
+   "version": "v3.7.2",
+   "commitDate": "2026-11-19",
+   "licence": "BSD-2-Clause",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/buraksezer/consistent": {
+   "version": "v1.1.0",
+   "commitDate": "2026-08-29",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/cenkalti/backoff/v7": {
+   "version": "v7.0.3",
+   "commitDate": "2026-11-01",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/cespare/xxhash/v2": {
+   "version": "v2.3.0",
+   "commitDate": "2024-04-04",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/cloudflare/ahocorasick": {
+   "version": "v0.0.0-20240916140611-054963ec9396",
+   "commitDate": "2024-09-16",
+   "licence": "BSD-3-Clause",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/gaissmai/bart": {
+   "version": "v0.30.0",
+   "commitDate": "2026-09-21",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/klauspost/compress": {
+   "version": "v1.20.5",
+   "commitDate": "2026-11-19",
+   "licence": "Apache-2.0",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/klauspost/reedsolomon": {
+   "version": "v1.14.2",
+   "commitDate": "2026-08-12",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/maypok86/otter/v2": {
+   "version": "v2.4.0",
+   "commitDate": "2026-10-20",
+   "licence": "Apache-2.0",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/oklog/ulid/v2": {
+   "version": "v2.1.2",
+   "commitDate": "2026-07-23",
+   "licence": "Apache-2.0",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/opencontainers/go-digest": {
+   "version": "v1.0.0",
+   "commitDate": "2020-05-13",
+   "licence": "Apache-2.0",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/pierrec/lz4/v4": {
+   "version": "v4.1.34",
+   "commitDate": "2026-11-21",
+   "licence": "BSD-3-Clause",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/pquerna/otp": {
+   "version": "v1.5.0",
+   "commitDate": "2024-12-31",
+   "licence": "Apache-2.0",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/redis/go-redis/v9": {
+   "version": "v9.24.0",
+   "commitDate": "2026-11-24",
+   "licence": "BSD-2-Clause",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/seiflotfy/cuckoofilter": {
+   "version": "v0.0.0-20240715131351-a2f2c23f1771",
+   "commitDate": "2024-07-15",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/sergi/go-diff": {
+   "version": "v1.4.5",
+   "commitDate": "2026-11-17",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/sony/gobreaker/v2": {
+   "version": "v2.4.0",
+   "commitDate": "2026-01-01",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/tidwall/wal": {
+   "version": "v1.2.1",
+   "commitDate": "2025-08-31",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/zhangyunhao116/skipmap": {
+   "version": "v0.10.1",
+   "commitDate": "2022-10-24",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "go.etcd.io/bbolt": {
+   "version": "v1.5.0",
+   "commitDate": "2026-06-03",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "go.uber.org/ratelimit": {
+   "version": "v0.3.1",
+   "commitDate": "2024-03-04",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "golang.org/x/crypto": {
+   "version": "v0.59.0",
+   "commitDate": "2026-11-10",
+   "licence": "BSD-3-Clause",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "golang.org/x/net": {
+   "version": "v0.63.0",
+   "commitDate": "2026-11-17",
+   "licence": "BSD-3-Clause",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "golang.org/x/sync": {
+   "version": "v0.25.0",
+   "commitDate": "2026-10-15",
+   "licence": "BSD-3-Clause",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "golang.org/x/time": {
+   "version": "v0.16.0",
+   "commitDate": "2026-08-19",
+   "licence": "BSD-3-Clause",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "gonum.org/v1/gonum": {
+   "version": "v0.17.0",
+   "commitDate": "2025-12-30",
+   "licence": "BSD-3-Clause",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "core (go.mod)"
+  },
+  "github.com/cockroachdb/pebble/v2": {
+   "version": "v2.1.7",
+   "commitDate": "2026-08-24",
+   "licence": "BSD-3-Clause",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "heavy/pebble"
+  },
+  "github.com/blevesearch/bleve/v2": {
+   "version": "v2.6.3",
+   "commitDate": "2026-11-04",
+   "licence": "Apache-2.0",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "heavy/bleve"
+  },
+  "go.temporal.io/sdk": {
+   "version": "v1.52.0",
+   "commitDate": "2026-11-24",
+   "licence": "MIT",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "heavy/temporal"
+  },
+  "go.etcd.io/etcd/client/v3": {
+   "version": "v3.7.4",
+   "commitDate": "2026-11-18",
+   "licence": "Apache-2.0",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "heavy/etcd"
+  },
+  "github.com/hashicorp/raft": {
+   "version": "v1.8.0",
+   "commitDate": "2026-09-16",
+   "licence": "MPL-2.0",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "heavy/hashicorp"
+  },
+  "github.com/hashicorp/memberlist": {
+   "version": "v0.7.0",
+   "commitDate": "2026-09-16",
+   "licence": "MPL-2.0",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "heavy/hashicorp"
+  },
+  "github.com/openfga/go-sdk": {
+   "version": "v0.8.4",
+   "commitDate": "2026-11-12",
+   "licence": "Apache-2.0",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "heavy/openfga"
+  },
+  "github.com/openbao/openbao/sdk/v2": {
+   "version": "v2.7.1",
+   "commitDate": "2026-09-23",
+   "licence": "MPL-2.0",
+   "checkedFrom": "shallow clone of the upstream repository at the tag (or commit) shown; licence from its LICENSE file",
+   "requiredBy": "heavy/openbao"
+  }
+ }
+}

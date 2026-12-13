@@ -1,0 +1,241 @@
+{
+ "slug": "compression",
+ "order": 8,
+ "title": "Compression & Wire Efficiency",
+ "short": "Compression & Wire",
+ "color": "#818cf8",
+ "summary": "Safe decompression, fast codecs, dictionaries, time-series and integer encodings, pre-compressed assets, delta sync, erasure codes and checksums.",
+ "entries": [
+  {
+   "id": "zstdsafe", "draft": 69, "status": "fixed",
+   "change": "Decompression is capped by absolute output size and expansion ratio. The adapter requires klauspost/compress v1.20.2 or later because of advisory GO-2026-6865 (the repo pins v1.20.5).",
+   "name": "Zstandard with bomb protection",
+   "summary": "Fast, high-ratio compression; the safety work is on the decompression side, where input is untrusted.",
+   "steps": [
+    "Zstd parses input with LZ77-style matching against a large window, then entropy-codes literals and sequences with Huffman and FSE (tANS).",
+    "Frames record their content size optionally; never trust it for allocation.",
+    "Wrap the decoder in a reader that stops at MaxOutput bytes.",
+    "Also fail when output / input exceeds MaxRatio (a 1 KB request that expands to 1 GB is a bomb).",
+    "Set the decoder's window and memory limits as well (WithDecoderMaxWindow, WithDecoderMaxMemory in the adapter)."
+   ],
+   "useCases": [
+    "Compressed log shipping and backups.",
+    "Accepting compressed uploads or request bodies.",
+    "Package and image layer compression."
+   ],
+   "failureModes": [
+    "Decompression bombs: small input, huge output, OOM-killed service.",
+    "Running a library version with a known decoder advisory; pin and run govulncheck.",
+    "Trusting the frame's declared content size."
+   ],
+   "complexity": "O(n); decompression is much faster than compression.",
+   "libs": [{"module": "github.com/klauspost/compress", "adapter": "adapters/klauspostzstd"}],
+   "stdlib": ["io"]
+  },
+  {
+   "id": "fastcodec", "draft": 70, "status": "kept",
+   "change": "Packer decides whether compressing is worth it (size and entropy checks); stdlib flate stands in for S2 and LZ4 in tests.",
+   "name": "LZ4 and S2 (Snappy-class) fast codecs",
+   "summary": "Byte-oriented LZ77 compressors without entropy coding: modest ratios at memory-like speeds.",
+   "steps": [
+    "Hash the next 4-8 bytes and look up the last position with the same hash.",
+    "If the bytes match, emit a (length, offset) copy; otherwise emit literals.",
+    "No Huffman or arithmetic stage, so encoding and decoding are very fast.",
+    "Skip compression for small payloads and high-entropy data (already compressed or encrypted).",
+    "Frame with a header byte saying whether the payload is compressed, and cap decoded size."
+   ],
+   "useCases": [
+    "Internal RPC and message-queue batches.",
+    "Write-ahead logs and caches where CPU matters more than ratio.",
+    "Real-time telemetry transport."
+   ],
+   "failureModes": [
+    "Using gzip level 6 on a 10 Gbps internal path: CPU-bound for little gain.",
+    "Compressing encrypted data wastes CPU and can grow it.",
+    "No decoded-size cap on untrusted input."
+   ],
+   "complexity": "O(n), typically hundreds of MB/s to GB/s per core.",
+   "libs": [{"module": "github.com/klauspost/compress", "adapter": "adapters/s2codec"}, {"module": "github.com/pierrec/lz4/v4", "adapter": "adapters/s2codec"}],
+   "stdlib": ["compress/flate"]
+  },
+  {
+   "id": "zstddict", "draft": 71, "status": "kept",
+   "change": "Versioned dictionaries with a uvarint ID per frame; DEFLATE preset dictionaries in the stdlib build, trained Zstandard dictionaries in the adapter.",
+   "name": "Dictionary compression",
+   "summary": "Prime the compressor with typical content so even small records find matches.",
+   "steps": [
+    "Collect representative samples (thousands of real records).",
+    "Train a dictionary of common substrings (field names, frequent values).",
+    "Compress each record with the dictionary; prefix the frame with the dictionary ID.",
+    "Decompress by looking up the dictionary by ID.",
+    "Rotate dictionaries over time, keeping old ones for old records."
+   ],
+   "useCases": [
+    "Small JSON audit events and syslog lines at high volume.",
+    "Key-value stores holding many small similar values.",
+    "Mobile or IoT messages."
+   ],
+   "failureModes": [
+    "Deleting an old dictionary makes every record written with it unreadable.",
+    "Dictionaries trained on unrepresentative data give little gain.",
+    "Dictionaries can carry sensitive sample content; train on sanitised data."
+   ],
+   "complexity": "O(n) per record plus one-off training.",
+   "libs": [{"module": "github.com/klauspost/compress", "adapter": "adapters/klauspostdict"}],
+   "stdlib": ["compress/flate", "encoding/binary"]
+  },
+  {
+   "id": "gorilla", "draft": 72, "status": "kept",
+   "change": "In-repo encoder with measured sizes in the example (240 samples: gauge 85 bytes, counter 847 bytes, raw 3,840).",
+   "name": "Gorilla time-series compression",
+   "summary": "Delta-of-delta timestamps and XOR-encoded floats squeeze regular metrics into a few bits per sample.",
+   "steps": [
+    "Timestamps: store the first, then the delta, then delta-of-delta in variable-length buckets; regular scrapes give 0, encoded in one bit.",
+    "Values: XOR each float with the previous; identical values give 0, one bit.",
+    "Otherwise store only the meaningful bits between the leading and trailing zeros of the XOR, reusing the previous window when it fits.",
+    "Decoding reverses the process sequentially."
+   ],
+   "useCases": [
+    "Time-series databases (Prometheus TSDB chunks use this scheme).",
+    "Compact metric buffers on edge collectors.",
+    "Long-term storage of interface counters."
+   ],
+   "failureModes": [
+    "Noisy floats (high-precision random values) barely compress.",
+    "No random access within a chunk: reading one sample decodes from the start of the chunk.",
+    "Irregular timestamps (jitter) cost more bits; align scrapes."
+   ],
+   "complexity": "O(1) per sample; often under 2 bytes per sample for steady gauges.",
+   "libs": [],
+   "stdlib": ["math", "math/bits"]
+  },
+  {
+   "id": "varint", "draft": 73, "status": "kept",
+   "change": "Delta + uvarint postings example; zig-zag for signed values.",
+   "name": "Varint and zig-zag encoding",
+   "summary": "Store integers in as few bytes as their magnitude needs: 7 bits per byte with a continuation bit.",
+   "steps": [
+    "Unsigned varint: emit the low 7 bits with the high bit set while more remain; the last byte has the high bit clear.",
+    "Zig-zag maps signed to unsigned so small negatives stay small: (n << 1) ^ (n >> 63).",
+    "Sorted lists: store the deltas between neighbours, which are small, as varints.",
+    "Decoding must bound the number of bytes read (10 for 64-bit)."
+   ],
+   "useCases": [
+    "Protocol Buffers and many binary wire formats.",
+    "Posting lists in search indexes.",
+    "Compact on-disk formats and logs."
+   ],
+   "failureModes": [
+    "Encoding signed values without zig-zag makes -1 take 10 bytes.",
+    "Unbounded decoding of crafted input (endless continuation bytes); binary.Uvarint reports overflow.",
+    "Varints are slower to decode than fixed width in hot loops."
+   ],
+   "complexity": "O(bytes), 1-10 bytes per 64-bit value.",
+   "libs": [],
+   "stdlib": ["encoding/binary"]
+  },
+  {
+   "id": "brotliasset", "draft": 74, "status": "fixed",
+   "change": "Assets are pre-compressed once at start-up and served by parsing Accept-Encoding q-values properly (q=0.8 is not refused as q=0); always sends Vary: Accept-Encoding.",
+   "name": "Brotli pre-compressed assets",
+   "summary": "Compress static files once at the highest level, then serve the best encoding each client accepts.",
+   "steps": [
+    "At start-up, compress each asset with Brotli (and gzip as a fallback) at maximum quality.",
+    "Parse Accept-Encoding, including q-values; q=0 means 'not acceptable'.",
+    "Serve the best acceptable encoding, set Content-Encoding and Vary: Accept-Encoding.",
+    "Fall back to identity when nothing matches."
+   ],
+   "useCases": [
+    "Serving web front ends and documentation sites.",
+    "Internal portals over slow site links.",
+    "CDN origin servers."
+   ],
+   "failureModes": [
+    "Compressing at maximum quality per request: Brotli 11 is far too slow for on-the-fly use.",
+    "Missing Vary: Accept-Encoding: caches serve Brotli to clients that cannot decode it.",
+    "Compressing secrets alongside attacker-controlled data in the same response enables BREACH-style attacks."
+   ],
+   "complexity": "Compress once O(n) at start-up; serving O(1) lookup.",
+   "libs": [{"module": "github.com/andybalholm/brotli", "adapter": "adapters/andybalholm"}],
+   "stdlib": ["net/http", "compress/gzip", "strconv"]
+  },
+  {
+   "id": "rsyncdelta", "draft": 75, "status": "fixed",
+   "change": "The draft used hash/adler32; rsync's weak sum is Adler-like but works modulo 2^16, not 65521, so it is implemented directly with a SHA-256 strong hash.",
+   "name": "rsync rolling-checksum delta",
+   "summary": "Send only the parts of a file the other side lacks, found with a rolling weak checksum and a strong hash.",
+   "steps": [
+    "The receiver splits its old copy into fixed blocks and sends a weak rolling sum and a strong hash per block.",
+    "The sender slides a window over the new file, updating the weak sum in O(1) per byte.",
+    "On a weak match, confirm with the strong hash, emit 'copy block i' and jump a whole block.",
+    "Bytes that match no block are sent as literals.",
+    "The receiver rebuilds the new file from copies and literals."
+   ],
+   "useCases": [
+    "File synchronisation and backup over WAN links.",
+    "Distributing large updates to remote sites.",
+    "Incremental image or configuration transfer."
+   ],
+   "failureModes": [
+    "Relying on the weak sum alone: collisions corrupt files.",
+    "Compressing or encrypting files without resettable framing makes every byte after an edit differ.",
+    "Block size badly matched to the file size: too small inflates metadata, too large finds few matches."
+   ],
+   "complexity": "O(n) for the sender with O(1) rolling updates; strong hashes only on weak matches.",
+   "libs": [],
+   "stdlib": ["crypto/sha256"]
+  },
+  {
+   "id": "erasure", "draft": 0, "status": "new",
+   "change": "Added: XOR parity in-repo (any one lost shard) behind a Coder port, with klauspost/reedsolomon for more parity shards.",
+   "name": "Erasure coding (XOR parity and Reed-Solomon)",
+   "summary": "Split data into k shards plus m parity shards; any k of the k+m rebuild the original.",
+   "steps": [
+    "Split the payload into k equal data shards (pad the last).",
+    "XOR parity (m = 1): the parity shard is the XOR of all data shards; any one lost shard is the XOR of the rest.",
+    "Reed-Solomon (any m): treat shard bytes as values of a polynomial over GF(2^8) and compute m extra evaluations with an encoding matrix.",
+    "Reconstruct by inverting the sub-matrix of surviving rows.",
+    "Store shards on independent failure domains (disks, nodes, sites)."
+   ],
+   "useCases": [
+    "Object storage (MinIO, Ceph) and backup archives.",
+    "RAID-5/6 style protection.",
+    "Forward error correction on lossy links."
+   ],
+   "failureModes": [
+    "Placing several shards in one failure domain: one failure loses more than m shards.",
+    "Reconstruction is CPU- and network-heavy; plan rebuild bandwidth.",
+    "Erasure codes repair loss, not silent corruption; checksum each shard."
+   ],
+   "complexity": "Encode O(k·m·shard size); XOR parity O(k·shard size).",
+   "libs": [{"module": "github.com/klauspost/reedsolomon", "adapter": "adapters/reedsolomon"}],
+   "stdlib": ["io"]
+  },
+  {
+   "id": "checksum", "draft": 0, "status": "new",
+   "change": "Added: CRC-32C record framing and a pluggable fast 64-bit hash (xxHash via adapter), explicitly not for security.",
+   "name": "CRC-32C and xxHash",
+   "summary": "Fast integrity checks and bucketing hashes for accidental corruption, not attackers.",
+   "steps": [
+    "CRC-32C divides the data, as a polynomial over GF(2), by the Castagnoli polynomial; the remainder is the checksum.",
+    "Hardware instructions (SSE4.2 CRC32, ARMv8 CRC) compute it at many GB/s; hash/crc32 uses them when available.",
+    "Frame records as length || CRC || payload and verify on read.",
+    "xxHash64 mixes 8-byte lanes with multiplies and rotates for a fast, well-distributed 64-bit hash.",
+    "Use xxHash for sharding and deduplication keys; use SHA-256 or HMAC where an attacker chooses inputs."
+   ],
+   "useCases": [
+    "WAL and storage record integrity (ext4, Btrfs, iSCSI, LevelDB use CRC-32C).",
+    "Shard selection and hash tables.",
+    "Detecting corruption in transfers and caches."
+   ],
+   "failureModes": [
+    "Using CRC or xxHash to detect tampering: both are trivially forgeable.",
+    "Plain CRC-32 (IEEE) where CRC-32C hardware is available: slower and weaker for storage use.",
+    "Checksumming after compression only, so corruption of the uncompressed form goes unseen."
+   ],
+   "complexity": "O(n), memory-bandwidth bound.",
+   "libs": [{"module": "github.com/cespare/xxhash/v2", "adapter": "adapters/xxhash"}],
+   "stdlib": ["hash/crc32"]
+  }
+ ]
+}

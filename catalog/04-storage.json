@@ -1,0 +1,242 @@
+{
+ "slug": "storage",
+ "order": 4,
+ "title": "Storage Engines & Indexing",
+ "short": "Storage & Indexing",
+ "color": "#fbbf24",
+ "summary": "B+ and LSM trees, probabilistic filters, crash-safe write-ahead logs, inverted indexes, compressed bitmaps and concurrent maps.",
+ "entries": [
+  {
+   "id": "bplustree", "draft": 36, "status": "kept",
+   "change": "Generic in-memory B+ tree with range scans behind a KV port; bbolt adapter for the on-disk version.",
+   "name": "B+ tree",
+   "summary": "A wide, shallow balanced tree: internal nodes hold only keys, leaves hold values and are linked for range scans.",
+   "steps": [
+    "Search: from the root, binary-search the keys in each node to choose a child until reaching a leaf.",
+    "Insert into the leaf in sorted order; if it overflows, split it in half and push the middle key up.",
+    "Splits can cascade to the root, which then splits and the tree grows one level.",
+    "Range scan: find the first leaf, then follow the leaf links.",
+    "High fan-out (hundreds of keys per node on disk) keeps millions of keys within 3-4 levels."
+   ],
+   "useCases": [
+    "Relational database indexes and embedded stores (bbolt behind etcd).",
+    "File-system metadata.",
+    "Ordered key-value stores that need range queries."
+   ],
+   "failureModes": [
+    "Random-key inserts on disk cause page splits and write amplification; LSM trees suit write-heavy loads better.",
+    "Long-running read transactions in copy-on-write B+ trees (bbolt) prevent page reuse and grow the file.",
+    "Using a hash map where range scans or ordered iteration are needed."
+   ],
+   "complexity": "Search, insert and delete O(log_b n); range O(log_b n + k).",
+   "libs": [{"module": "go.etcd.io/bbolt", "adapter": "adapters/bboltkv"}],
+   "stdlib": ["cmp", "slices"]
+  },
+  {
+   "id": "lsm", "draft": 37, "status": "kept",
+   "change": "Teaching-sized LSM (skip-list memtable, sorted runs with Bloom filters, tombstones, compaction) behind a KV port that heavy/pebble implements.",
+   "name": "LSM tree (log-structured merge)",
+   "summary": "Buffer writes in memory, flush them as immutable sorted files, and merge files in the background.",
+   "steps": [
+    "Write: append to the WAL for durability, then insert into the in-memory memtable (a skip list).",
+    "When the memtable is full, freeze it and flush it as an immutable sorted run (SSTable) with a Bloom filter.",
+    "Read: check the memtable, then runs from newest to oldest, skipping runs whose Bloom filter says 'absent'.",
+    "Delete writes a tombstone that hides older values until compaction drops both.",
+    "Compaction merges runs, keeping only the newest version of each key, to bound read cost and space."
+   ],
+   "useCases": [
+    "Write-heavy stores: metrics, logs, event streams.",
+    "Storage engines in databases such as CockroachDB (Pebble) and RocksDB-based systems.",
+    "Indexes that ingest faster than a B+ tree can update in place."
+   ],
+   "failureModes": [
+    "Compaction falling behind ingest: read amplification and disk usage grow until writes stall.",
+    "Tombstone build-up from delete-heavy workloads slows range scans.",
+    "Skipping WAL fsync loses acknowledged writes on power loss."
+   ],
+   "complexity": "Write O(log n) amortised; read O(runs × log n) without filters; space amplification depends on compaction strategy.",
+   "libs": [{"module": "github.com/cockroachdb/pebble/v2", "adapter": "heavy/pebble"}],
+   "stdlib": ["bytes", "sync"]
+  },
+  {
+   "id": "bloom", "draft": 38, "status": "kept",
+   "change": "Sized from (n, p); reports when it is over capacity; Checker confirms positives against an exact source.",
+   "name": "Bloom filter",
+   "summary": "A bit array that answers 'definitely not present' or 'probably present' in a few bytes per item.",
+   "steps": [
+    "Size: m = -n ln p / (ln 2)² bits and k = (m/n) ln 2 hash functions for n items at false-positive rate p.",
+    "Add: compute k positions (double hashing: h1 + i·h2) and set those bits.",
+    "Test: if any of the k bits is 0, the item was never added.",
+    "If all are 1 the item is probably present; confirm against the exact store before acting."
+   ],
+   "useCases": [
+    "Screening domains, URLs or hashes against a large threat-intel feed before an expensive lookup.",
+    "Skipping disk reads in LSM trees for keys a file does not contain.",
+    "Avoiding duplicate crawl or processing work."
+   ],
+   "failureModes": [
+    "Blocking on a Bloom positive without confirming: false positives block legitimate traffic.",
+    "Adding more than n items silently raises the false-positive rate; monitor fill.",
+    "No deletion: removed indicators stay 'present' until rebuild (use a cuckoo filter if deletes matter).",
+    "Predictable hash seeds let attackers craft items that collide with blocked ones."
+   ],
+   "complexity": "O(k) per add or test; about 9.6 bits per item at 1% false positives.",
+   "libs": [{"module": "github.com/bits-and-blooms/bloom/v3", "adapter": "adapters/bitsandblooms"}],
+   "stdlib": ["hash/maphash", "math"]
+  },
+  {
+   "id": "cuckoo", "draft": 39, "status": "fixed",
+   "change": "Adds a victim cache for the item displaced when insertion gives up; Delete re-homes the victim if space frees up.",
+   "name": "Cuckoo filter",
+   "summary": "A compact set-membership filter like Bloom, but it supports deletion by storing small fingerprints.",
+   "steps": [
+    "Store an f-bit fingerprint of each item in one of two candidate buckets.",
+    "i1 = hash(item), i2 = i1 XOR hash(fingerprint); either can be recomputed from the other and the fingerprint.",
+    "Insert into a free slot in i1 or i2; if both are full, evict a random fingerprint and move it to its alternate bucket, repeating up to a limit.",
+    "Lookup and delete check the fingerprint in both buckets."
+   ],
+   "useCases": [
+    "Revocation lists and blocklists that change often.",
+    "Caches of 'seen' items that must also expire items.",
+    "Network flow tracking with insert and remove."
+   ],
+   "failureModes": [
+    "Insertion fails as the table nears full; without a victim slot an item is silently lost.",
+    "Deleting an item that was never inserted can remove another item with the same fingerprint.",
+    "Inserting the same item more than 2 × bucket-size times overflows its buckets."
+   ],
+   "complexity": "Lookup and delete O(1); insert O(1) amortised; about 12 bits per item at roughly 0.1% false positives.",
+   "libs": [{"module": "github.com/seiflotfy/cuckoofilter", "adapter": "adapters/seiflotfy"}],
+   "stdlib": ["hash/maphash"]
+  },
+  {
+   "id": "wal", "draft": 40, "status": "kept",
+   "change": "Segmented files, CRC-32C framing per record, torn-tail truncation on recovery and TruncateBefore for checkpoints.",
+   "name": "Write-ahead log",
+   "summary": "Append every change to a log and fsync it before applying, so a crash can be replayed to a consistent state.",
+   "steps": [
+    "Frame each record as length || CRC-32C || payload and append it to the active segment.",
+    "fsync before acknowledging the write (or group-commit several records per fsync).",
+    "Roll to a new segment file at a size limit.",
+    "On start-up, replay segments in order; stop at the first record whose length or checksum is wrong (a torn write) and truncate there.",
+    "After a checkpoint, delete segments wholly before it."
+   ],
+   "useCases": [
+    "Durability for databases, queues and consensus logs (Raft).",
+    "Crash-safe job queues in agents and collectors.",
+    "Change capture and replication streams."
+   ],
+   "failureModes": [
+    "Acknowledging before fsync: data loss on power failure.",
+    "No checksum: a torn or corrupted tail is replayed as garbage.",
+    "Not fsyncing the directory after creating or renaming segment files on Linux; the new file may vanish after a crash.",
+    "Never truncating: the log grows until the disk fills."
+   ],
+   "complexity": "Append O(1) plus fsync latency; recovery O(log size).",
+   "libs": [{"module": "github.com/tidwall/wal", "adapter": "adapters/tidwallwal"}],
+   "stdlib": ["hash/crc32", "os", "bufio"]
+  },
+  {
+   "id": "invindex", "draft": 41, "status": "fixed",
+   "change": "Guards against oversized terms and unbounded dictionaries; Searcher port implemented by heavy/bleve.",
+   "name": "Inverted index",
+   "summary": "Map each term to the sorted list of documents that contain it, so queries intersect lists instead of scanning text.",
+   "steps": [
+    "Tokenise each document: split, lower-case, optionally stem and drop stop words.",
+    "Append the document ID to each term's posting list, kept sorted.",
+    "AND query: intersect posting lists, starting with the shortest.",
+    "OR query: merge lists; rank with term frequency and document frequency (TF-IDF, BM25) if needed.",
+    "Compress posting lists with delta and varint encoding or Roaring bitmaps."
+   ],
+   "useCases": [
+    "Log search and SIEM keyword queries.",
+    "Knowledge-base and ticket search.",
+    "Code search."
+   ],
+   "failureModes": [
+    "Indexing attacker-controlled text without length or term limits: memory blow-up from random tokens.",
+    "Tokeniser mismatch between indexing and querying finds nothing.",
+    "Leading-wildcard and regular-expression queries bypass the index and scan everything."
+   ],
+   "complexity": "Build O(total tokens); AND query O(sum of list lengths) or better with skips.",
+   "libs": [{"module": "github.com/blevesearch/bleve/v2", "adapter": "heavy/bleve"}],
+   "stdlib": ["strings", "unicode", "slices"]
+  },
+  {
+   "id": "shardedmap", "draft": 42, "status": "fixed",
+   "change": "Go 1.24's built-in map is already a Swiss table; this entry now shows sharding it with per-shard locks and a per-instance maphash seed.",
+   "name": "Swiss-table map, sharded",
+   "summary": "Go's map uses Swiss tables since 1.24; sharding it across locks gives a concurrent map without one global mutex.",
+   "steps": [
+    "A Swiss table groups slots in eights with a control byte per slot holding 7 bits of the hash.",
+    "Lookup compares the 7-bit tag against the whole group at once, then checks full keys only for matching slots.",
+    "Sharding: hash the key with maphash.Comparable and a per-instance seed to pick one of N shards.",
+    "Each shard is a built-in map with its own RWMutex, so writers to different shards do not contend."
+   ],
+   "useCases": [
+    "Session and connection tables in high-concurrency servers.",
+    "Per-key state (rate limiters, counters) with many concurrent writers.",
+    "Caches where sync.Map's append-mostly design does not fit."
+   ],
+   "failureModes": [
+    "Concurrent writes to a plain map crash the program (fatal error: concurrent map writes).",
+    "Too few shards, or a hot key, serialise everything on one lock.",
+    "Deleting from a Go map does not shrink it; rebuild (Compact) after mass deletes."
+   ],
+   "complexity": "O(1) average per operation.",
+   "libs": [],
+   "stdlib": ["hash/maphash", "sync"]
+  },
+  {
+   "id": "roaring", "draft": 43, "status": "kept",
+   "change": "Compact in-repo implementation (array and bitmap containers) next to the RoaringBitmap/roaring v2 adapter.",
+   "name": "Roaring bitmaps",
+   "summary": "Compressed sets of 32-bit integers that stay fast for AND, OR and count.",
+   "steps": [
+    "Split each value into a high 16 bits (container key) and low 16 bits.",
+    "Store the low bits in a sorted array container while it holds 4,096 or fewer values.",
+    "Above that, switch to a 65,536-bit bitmap container (8 KiB).",
+    "Set operations work container by container: arrays merge, bitmaps AND/OR word by word.",
+    "Run containers (run-length) handle long consecutive ranges."
+   ],
+   "useCases": [
+    "Posting lists in search engines and SIEMs (documents matching a term).",
+    "Analytics filters: users matching segment A and segment B.",
+    "Device or IP sets in network monitoring."
+   ],
+   "failureModes": [
+    "Using a plain bitmap for sparse IDs wastes memory; a sorted slice for dense IDs wastes CPU.",
+    "Non-integer keys need a stable ID mapping first.",
+    "Deserialising untrusted bitmaps without validation can allocate huge containers."
+   ],
+   "complexity": "Membership O(log c) for c containers; set operations roughly linear in container size.",
+   "libs": [{"module": "github.com/RoaringBitmap/roaring/v2", "adapter": "adapters/roaringv2"}],
+   "stdlib": ["math/bits", "slices"]
+  },
+  {
+   "id": "skiplist", "draft": 44, "status": "kept",
+   "change": "Generic, with an injected random source for deterministic tests.",
+   "name": "Skip list",
+   "summary": "A sorted linked list with express lanes; random tower heights give balanced-tree performance without rebalancing.",
+   "steps": [
+    "Each node gets a random height: level 1 always, each further level with probability 1/2 (or 1/4).",
+    "Search: start at the top level of the head, move right while the next key is smaller, drop a level otherwise.",
+    "Insert: record the last node at each level during search, then splice the new node in at each of its levels.",
+    "Delete: unlink the node at each level it appears on."
+   ],
+   "useCases": [
+    "LSM memtables (LevelDB, RocksDB, Pebble).",
+    "Redis sorted sets (ZSET).",
+    "Concurrent ordered maps (lock-free variants)."
+   ],
+   "failureModes": [
+    "Predictable randomness lets an attacker force tall towers or long chains.",
+    "No maximum level cap wastes memory.",
+    "Poor cache locality compared with B-trees for read-heavy workloads."
+   ],
+   "complexity": "Expected O(log n) search, insert and delete.",
+   "libs": [{"module": "github.com/zhangyunhao116/skipmap", "adapter": "adapters/skipmapx"}],
+   "stdlib": ["cmp"]
+  }
+ ]
+}

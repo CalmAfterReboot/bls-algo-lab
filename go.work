@@ -1,0 +1,17 @@
+// The heavy/ modules pull large dependency trees (Pebble, Bleve, Temporal,
+// etcd, HashiCorp, OpenFGA, OpenBao), so they are kept out of the core module.
+// heavy/openbao needs Go 1.27 because openbao/sdk/v2 v2.7.1 declares go 1.27.0.
+go 1.27.0
+
+toolchain go1.27.4
+
+use (
+	.
+	./heavy/bleve
+	./heavy/etcd
+	./heavy/hashicorp
+	./heavy/openbao
+	./heavy/openfga
+	./heavy/pebble
+	./heavy/temporal
+)

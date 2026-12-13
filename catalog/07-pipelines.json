@@ -1,0 +1,192 @@
+{
+ "slug": "pipelines",
+ "order": 7,
+ "title": "CI/CD, Build Systems & Pipelines",
+ "short": "CI/CD & Pipelines",
+ "color": "#2dd4bf",
+ "summary": "DAG scheduling, content-defined chunking, diffs, content addressing, dependency resolution, canary statistics and deterministic rollouts.",
+ "entries": [
+  {
+   "id": "toposort", "draft": 62, "status": "kept",
+   "change": "Kahn's algorithm returning parallel 'waves', a CycleError naming the cycle and a Runner that executes waves with bounded concurrency.",
+   "name": "Topological sort (Kahn's algorithm)",
+   "summary": "Order the nodes of a DAG so every dependency comes before its dependents, grouping independent nodes into waves.",
+   "steps": [
+    "Count incoming edges (in-degree) for every node.",
+    "Wave 0 = all nodes with in-degree 0.",
+    "For each node in the current wave, decrement the in-degree of its dependents; those reaching 0 form the next wave.",
+    "Repeat until no nodes remain.",
+    "If nodes remain with non-zero in-degree, they are on a cycle: report it."
+   ],
+   "useCases": [
+    "CI/CD stage and job ordering.",
+    "Terraform-style resource creation order; package build order.",
+    "Start-up ordering for services with dependencies."
+   ],
+   "failureModes": [
+    "Silently dropping nodes on a cycle instead of failing the pipeline.",
+    "Running everything serially when waves could run in parallel.",
+    "Nondeterministic order within a wave makes builds hard to reproduce; sort ties."
+   ],
+   "complexity": "O(V + E).",
+   "libs": [{"module": "gonum.org/v1/gonum", "adapter": "adapters/gonumtopo"}],
+   "stdlib": ["slices", "context"]
+  },
+  {
+   "id": "fastcdc", "draft": 63, "status": "kept",
+   "change": "In-repo FastCDC with a seeded gear table, cut-point skipping and normalised chunking; context-aware Split.",
+   "name": "Content-defined chunking (FastCDC)",
+   "summary": "Cut a stream where a rolling hash of the content hits a pattern, so an insertion only changes nearby chunks.",
+   "steps": [
+    "Update a rolling gear hash per byte: fp = (fp << 1) + G[byte].",
+    "Skip hashing for the first MinSize bytes of each chunk.",
+    "Before AvgSize use a stricter mask (more bits must be zero); after it, a looser mask.",
+    "Cut where fp & mask == 0, or at MaxSize.",
+    "Hash each chunk (SHA-256) and store it once; files become lists of chunk hashes."
+   ],
+   "useCases": [
+    "Deduplicating backup tools (restic, Borg-style) and VM image stores.",
+    "Build and artefact caches that share chunks across versions.",
+    "Efficient sync of large files over slow links."
+   ],
+   "failureModes": [
+    "Fixed-size blocks: a one-byte insertion shifts every boundary and deduplication collapses.",
+    "Chunk sizes too small inflate the index; too large reduce deduplication.",
+    "Encrypting before chunking (with a random IV) destroys deduplication; chunk first, then encrypt each chunk deterministically or per-chunk."
+   ],
+   "complexity": "O(n) with a few operations per byte.",
+   "libs": [],
+   "stdlib": ["crypto/sha256", "io", "context"]
+  },
+  {
+   "id": "myersdiff", "draft": 64, "status": "kept",
+   "change": "Line diff with an edit budget (so pathological inputs cannot run quadratically for ever) and unified output; sergi/go-diff adapter.",
+   "name": "Myers diff",
+   "summary": "The shortest edit script between two sequences, found by searching diagonals of the edit graph.",
+   "steps": [
+    "Model the diff as a grid: right = delete, down = insert, diagonal = matching line (free).",
+    "For D = 0, 1, 2…, find the furthest-reaching path on each diagonal k using D edits, following free diagonals ('snakes') as far as possible.",
+    "Stop at the first D that reaches the bottom-right corner; D is the edit distance.",
+    "Backtrack through saved frontiers to recover the edit script.",
+    "Group edits into hunks with context lines for unified output."
+   ],
+   "useCases": [
+    "Configuration drift reports (running vs golden config).",
+    "Code review and version control.",
+    "Change summaries in change-management tickets."
+   ],
+   "failureModes": [
+    "Large inputs with few matches cost O(N·D) time and memory; cap edits and fall back.",
+    "Comparing with different line endings (CRLF vs LF) or ordering reports everything as changed; normalise first.",
+    "Diffing secrets into tickets or logs."
+   ],
+   "complexity": "O((N + M)·D) time.",
+   "libs": [{"module": "github.com/sergi/go-diff", "adapter": "adapters/godiff"}],
+   "stdlib": ["strings"]
+  },
+  {
+   "id": "contentaddr", "draft": 65, "status": "kept",
+   "change": "Parses and verifies sha256: digests, builds cache keys from inputs and rejects unpinned (tag-only) references.",
+   "name": "Content addressing",
+   "summary": "Name an artefact by the hash of its bytes, so the name proves what the content is.",
+   "steps": [
+    "Hash the content with SHA-256 while streaming it.",
+    "The digest 'sha256:<hex>' is the address; identical content gets the same address.",
+    "On fetch, recompute the hash and reject on mismatch.",
+    "Cache keys: hash the canonical encoding of all build inputs (sources, tool versions, flags).",
+    "Pin dependencies by digest, not by mutable tag."
+   ],
+   "useCases": [
+    "OCI image layers and manifests.",
+    "Build caches (Bazel, Nix, Go build cache).",
+    "Git objects and Merkle-DAG storage."
+   ],
+   "failureModes": [
+    "Pulling images by tag only: the tag can be moved to different content.",
+    "Not verifying the hash after download defeats the scheme.",
+    "Non-canonical input encoding gives different cache keys for the same build."
+   ],
+   "complexity": "O(n) hashing.",
+   "libs": [{"module": "github.com/opencontainers/go-digest", "adapter": "adapters/godigest"}],
+   "stdlib": ["crypto/sha256", "encoding/hex"]
+  },
+  {
+   "id": "mvs", "draft": 66, "status": "fixed",
+   "change": "The draft labelled semver range checks as a SAT/PubGrub solver. Reframed as Go's Minimal Version Selection, which is what the Go toolchain actually uses.",
+   "name": "Minimal Version Selection (MVS)",
+   "summary": "Go's dependency resolution: take, for each module, the highest of the minimum versions any requirement asks for.",
+   "steps": [
+    "Start from the main module's requirements.",
+    "Walk the requirement graph, visiting each module@version once.",
+    "For each module, keep the maximum version seen among all requirements.",
+    "The build list is that set; it is deterministic and needs no SAT solving.",
+    "Upgrades are explicit: raising one requirement can only raise others it reaches."
+   ],
+   "useCases": [
+    "Understanding why go.mod resolves a given version.",
+    "Reproducible builds without lock-file solvers.",
+    "Auditing which dependency forces a vulnerable minimum."
+   ],
+   "failureModes": [
+    "Expecting 'latest' semantics: MVS picks the minimum that satisfies everyone, so fixes arrive only when someone raises a requirement.",
+    "Ignoring exclude and retract directives.",
+    "Treating MVS as a general solver: it cannot express upper bounds such as '< 2.0'."
+   ],
+   "complexity": "O(V + E) over the requirement graph.",
+   "libs": [{"module": "github.com/Masterminds/semver/v3", "adapter": "adapters/mastermindsemver"}],
+   "stdlib": []
+  },
+  {
+   "id": "canary", "draft": 67, "status": "fixed",
+   "change": "The draft computed a p99 ratio and called it Mann-Whitney U. The gate now runs a real one-sided Mann-Whitney U test (normal approximation with tie and continuity corrections) plus a p99 ratio check and a minimum sample size.",
+   "name": "Mann-Whitney U canary gating",
+   "summary": "Decide whether a canary's latency is worse than baseline without assuming a normal distribution.",
+   "steps": [
+    "Collect latency samples from baseline and canary over the same window.",
+    "Rank all samples together, averaging ranks for ties.",
+    "U = sum of canary ranks - n1(n1 + 1)/2.",
+    "Convert U to a z-score with tie and continuity corrections and get a one-sided p-value.",
+    "Wait until both sides have MinSamples; roll back if p < α or if the p99 ratio exceeds its limit; otherwise promote."
+   ],
+   "useCases": [
+    "Automated canary analysis in progressive delivery.",
+    "Catching tail-latency regressions that a mean comparison hides.",
+    "A/B validation of performance changes."
+   ],
+   "failureModes": [
+    "Deciding on too few samples: noise promotes bad releases or rolls back good ones.",
+    "Comparing canary and baseline over different time windows (traffic mix differs).",
+    "Testing many metrics at α = 0.05 each without correction gives frequent false alarms."
+   ],
+   "complexity": "O((n1 + n2) log(n1 + n2)) for ranking.",
+   "libs": [{"module": "github.com/aclements/go-moremath", "adapter": "adapters/moremath"}],
+   "stdlib": ["math", "slices"]
+  },
+  {
+   "id": "rollout", "draft": 68, "status": "kept",
+   "change": "Salted FNV-1a buckets in basis points and ring plans.",
+   "name": "Deterministic rollout bucketing",
+   "summary": "Hash each user or device into a stable bucket so raising a rollout percentage only ever adds people.",
+   "steps": [
+    "bucket = FNV-1a(salt | feature | id) mod 10,000.",
+    "Enable the feature when bucket < percentage in basis points (1% = 100).",
+    "Raising 1% → 10% → 50% keeps everyone already enabled.",
+    "Per-feature salts stop the same users always being first.",
+    "Rings (pilot, early, broad) are ranges of buckets."
+   ],
+   "useCases": [
+    "Feature flags and percentage rollouts.",
+    "Staged device policy or update rings (pilot groups before everyone).",
+    "A/B experiment assignment."
+   ],
+   "failureModes": [
+    "rand() < pct per request flips users between versions.",
+    "The same salt for every feature always exposes the same users first.",
+    "Hashing a mutable identifier (email address) moves users between buckets."
+   ],
+   "complexity": "O(len(id)) per decision.",
+   "libs": [],
+   "stdlib": ["hash/fnv"]
+  }
+ ]
+}

@@ -54,16 +54,16 @@ lab:
 labserver:
 	$(GO) run -tags adapters ./cmd/labserver -lab ./lab
 
-## Assemble the deployable site in public/: story page at /, lab at /lab/, the
+## Assemble the deployable site in public/: story page at /lab/, offline lab at /lab/app/, the
 ## Go->WASM playground and the members-area placeholder.
 ## REVERSIBLE: overwrites files in public/ and never deletes (CI starts from a clean checkout).
 GOROOT_DIR = $(shell $(GO) env GOROOT)
 site: lab
-	mkdir -p public/lab
-	cp web/index.html public/index.html
-	cp lab/index.html public/lab/index.html
+	mkdir -p public/lab/app
+	cp web/index.html public/lab/index.html
+	cp lab/index.html public/lab/app/index.html
 	cp -r web/static/. public/
-	GOOS=js GOARCH=wasm $(GO) build -trimpath -ldflags="-s -w" -o public/lab.wasm ./cmd/wasmlab
-	cp $(GOROOT_DIR)/lib/wasm/wasm_exec.js public/wasm_exec.js
+	GOOS=js GOARCH=wasm $(GO) build -trimpath -ldflags="-s -w" -o public/lab/lab.wasm ./cmd/wasmlab
+	cp $(GOROOT_DIR)/lib/wasm/wasm_exec.js public/lab/wasm_exec.js
 
 .PHONY: site

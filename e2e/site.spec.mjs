@@ -4,7 +4,7 @@ test('story page: 9 chapters, 87 algorithms, no errors, no sideways scroll', asy
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto('/');
+  await page.goto('/lab/');
   await expect(page.locator('section.chapter')).toHaveCount(9);
   await expect(page.locator('.card')).toHaveCount(87);
   await page.locator('#networking').scrollIntoViewIfNeeded();
@@ -15,7 +15,7 @@ test('story page: 9 chapters, 87 algorithms, no errors, no sideways scroll', asy
 
 test('reduced motion shows content with no movement', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/lab/');
   const card = page.locator('.card').first();
   await expect(card).toHaveCSS('opacity', '1');
   await expect(card).toHaveCSS('transform', 'none');
@@ -25,7 +25,7 @@ test('playground runs real Go in the browser under the production CSP', async ({
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto('/');
+  await page.goto('/lab/');
   await page.locator('#playground').scrollIntoViewIfNeeded();
   await page.selectOption('#pg-exp', 'swrr');
   await expect(page.locator('#pg-in')).toHaveValue(/api-a=5/);
@@ -38,7 +38,7 @@ test('playground runs real Go in the browser under the production CSP', async ({
 });
 
 test('a bad input is shown as an error, not a crash', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/lab/');
   await page.selectOption('#pg-exp', 'swrr');
   await page.fill('#pg-in', 'picks=-3');
   await page.click('#pg-run');
@@ -46,9 +46,9 @@ test('a bad input is shown as an error, not a crash', async ({ page }) => {
 });
 
 test('lab and members placeholder load', async ({ page }) => {
-  await page.goto('/lab/');
+  await page.goto('/lab/app/');
   await expect(page.locator('h1')).toContainText('SysAlgo Lab');
-  const r = await page.goto('/vip/');
+  const r = await page.goto('/lab/vip/');
   expect(r.status()).toBe(200);
   await expect(page.locator('h1')).toHaveText('Members area');
 });

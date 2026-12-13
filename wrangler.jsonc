@@ -1,0 +1,11 @@
+{
+  // Cloudflare Workers with static assets: serves public/ (built by `make site`).
+  // No Worker script is needed. The first `wrangler deploy` creates the Worker.
+  "name": "bls-algo-lab",
+  "compatibility_date": "2026-12-13",
+  "assets": {
+    "directory": "./public"
+  }
+  // After the custom domain works, add  "workers_dev": false  so the site (and
+  // /vip/) is reachable on one hostname only. See docs/SITE.md.
+}

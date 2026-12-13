@@ -3,12 +3,12 @@
 #
 # Risk tiers
 #   verify, heavy, vuln, site, e2e   READ-ONLY (build and test; write only job artifacts)
-#   deploy                           PRODUCTION: publishes public/ to Cloudflare Pages. main only.
+#   deploy                           PRODUCTION: publishes public/ as a Cloudflare Worker with static
+#                                    assets (see wrangler.jsonc). main only.
 #
-# Variables to set in Settings > CI/CD > Variables (masked + protected):
-#   CLOUDFLARE_API_TOKEN   scoped to Account > Cloudflare Pages > Edit, this account only
+# Variables to set in Settings > CI/CD > Variables:
+#   CLOUDFLARE_API_TOKEN   masked + protected; permissions in docs/SITE.md, this account only
 #   CLOUDFLARE_ACCOUNT_ID
-#   CF_PAGES_PROJECT       optional, defaults to bls-algo-lab
 
 stages: [verify, build, test, deploy]
 
@@ -21,7 +21,6 @@ variables:
   GOWORK: "off"
   GOPATH: $CI_PROJECT_DIR/.go
   GOFLAGS: -mod=readonly
-  CF_PAGES_PROJECT: bls-algo-lab
 
 .gocache: &gocache
   cache:
@@ -86,4 +85,4 @@ deploy:
     name: production
     url: https://lab.bluelayersystems.com
   script:
-    - npx --yes wrangler@4 pages deploy public --project-name "$CF_PAGES_PROJECT" --branch main --commit-hash "$CI_COMMIT_SHA"
+    - npx --yes wrangler@4.173.1 deploy --message "$CI_COMMIT_SHORT_SHA"

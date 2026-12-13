@@ -3,7 +3,7 @@
 // heavy/openbao needs Go 1.27 because openbao/sdk/v2 v2.7.1 declares go 1.27.0.
 go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 use (
 	.

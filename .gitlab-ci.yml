@@ -17,7 +17,7 @@ default:
   interruptible: true
 
 variables:
-  GOTOOLCHAIN: local
+  GOTOOLCHAIN: auto   # go.mod pins toolchain go1.27.5; the image only needs to be new enough to fetch it
   GOWORK: "off"
   GOPATH: $CI_PROJECT_DIR/.go
   GOFLAGS: -mod=readonly

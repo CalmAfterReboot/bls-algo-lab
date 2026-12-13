@@ -1,11 +1,11 @@
 module github.com/CalmAfterReboot/bls-algo-lab
 
 // go 1.26.0 keeps the module buildable on both supported Go lines (1.26, 1.27).
-// toolchain go1.27.4 is the latest patch at time of writing; 1.27.0-1.27.1 carry
+// toolchain go1.27.5 is the latest patch at time of writing; 1.27.0-1.27.1 carry
 // fixed security issues (see docs/VERIFICATION.md).
 go 1.26.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 // Small, vetted libraries used ONLY by packages under */adapters/*. Every
 // algorithm package itself is stdlib-only. Versions are the newest tags read

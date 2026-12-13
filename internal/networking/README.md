@@ -115,7 +115,7 @@ A bucket refills at Rate tokens per second up to Burst; each request takes a tok
 
 ### Library and verification
 
-- **golang.org/x/time v0.16.0 (BSD-3-Clause)**, commit date 2026-08-19. Verified against golang.org/x/time v0.16.0 source: rate/rate.go NewLimiter(r Limit, b int) *Limiter and (*Limiter).Allow() bool, so *rate.Limiter satisfies tokenbucket.Limiter without a wrapper type. Use (*rate.Limiter).Wait(ctx) instead of Allow when callers should queue.
+- **golang.org/x/time v0.16.0 (BSD-3-Clause)**, commit date 2026-08-19. Verified against golang.org/x/time v0.16.0 source: rate/rate.go NewLimiter(r Limit, b int) *Limiter and (*Limiter).AllowN(t time.Time, n int) bool. The adapter calls AllowN with the injected clock rather than Allow, which reads time.Now directly: that keeps the library build deterministic in tests and honours the repo rule that time is a dependency, not a global. Use (*rate.Limiter).Wait(ctx) instead when callers should queue.
 
 > **Change note (draft #2, fixed):** Tokens() now refills before reporting. The per-key registry is bounded (MaxKeys, IdleTTL) because an unbounded map of limiters is a memory DoS.
 

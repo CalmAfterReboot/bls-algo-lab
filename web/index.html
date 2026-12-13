@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blue Layer Systems · 87 algorithms that keep production running</title>
+<meta name="description" content="A story-driven tour of 87 production algorithms in Go, with live experiments that run in your browser.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfcfe,#0b0f17);--ink:light-dark(#10131a,#eef1f8);--soft:light-dark(#4b5263,#a9b2c6);--rule:light-dark(#dde1ea,#222a39);--panel:light-dark(#fff,#121826);--pr:light-dark(#0b4f8a,#7cb8f2);--ease:cubic-bezier(.2,.7,.2,1)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+a{color:var(--pr)}
+:focus-visible{outline:3px solid var(--pr);outline-offset:3px;border-radius:4px}
+code,pre,textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.skip{position:absolute;left:-999px;top:8px;background:var(--panel);padding:10px 14px;z-index:30}.skip:focus{left:8px}
+.bar{position:fixed;inset:0 0 auto 0;height:4px;background:var(--pr);transform:scaleX(0);transform-origin:0 50%;z-index:20}
+@supports (animation-timeline:scroll()){.bar{animation:grow linear both;animation-timeline:scroll(root)}@keyframes grow{to{transform:scaleX(1)}}}
+nav.top{position:sticky;top:0;z-index:15;display:flex;gap:6px;align-items:center;padding:8px max(4vw,12px);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--rule)}
+nav.top b{flex:none;margin-right:auto;font-size:15px;letter-spacing:.02em}
+nav.top a{flex:none;min-height:44px;display:inline-flex;align-items:center;padding:0 12px;color:var(--soft);text-decoration:none;font-weight:600;font-size:15px}
+nav.top a:hover{color:var(--ink)}
+@media (max-width:640px){nav.top a.opt{display:none}}
+.hero{min-height:88svh;overflow:clip;contain:paint;display:grid;align-content:center;gap:28px;padding:clamp(28px,7vw,96px) max(5vw,16px);position:relative;overflow:hidden}
+.hero h1{font-size:clamp(38px,8vw,92px);line-height:1;letter-spacing:-.03em;margin:0;max-width:16ch}
+.hero p{max-width:52ch;font-size:clamp(18px,2.4vw,24px);color:var(--soft);margin:0}
+.hero .go{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:700;text-decoration:none;width:max-content}
+.floaters{position:absolute;inset:0;pointer-events:none;z-index:0}
+.floaters .f{position:absolute;width:clamp(56px,10vw,120px);opacity:.9}
+.hero>*:not(.floaters){position:relative;z-index:1}
+@supports (animation-timeline:view()){.floaters .f{animation:lift linear both;animation-timeline:view();animation-range:exit 0% exit 100%}@keyframes lift{to{transform:translateY(-120px) rotate(14deg);opacity:0}}}
+.chapter{padding:clamp(40px,8vw,110px) max(5vw,16px);border-top:1px solid var(--rule);display:grid;gap:clamp(20px,4vw,48px);grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}
+@media (max-width:860px){.chapter{grid-template-columns:1fr}}
+.intro{position:sticky;top:84px}
+@media (max-width:860px){.intro{position:static}}
+.intro .no{font:700 14px/1 ui-monospace,monospace;letter-spacing:.14em;color:var(--soft);text-transform:uppercase}
+.intro h2{font-size:clamp(30px,5vw,56px);line-height:1.05;letter-spacing:-.02em;margin:10px 0 14px}
+.intro .tag{font-size:clamp(19px,2.2vw,24px);margin:0 0 12px}
+.intro .sum{color:var(--soft);margin:0 0 16px}
+.intro .big{width:clamp(96px,16vw,170px)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:14px;margin:0;padding:0;list-style:none}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:18px;padding:16px;display:grid;grid-template-rows:auto auto 1fr auto;gap:6px;transition:transform .35s var(--ease),box-shadow .35s var(--ease),border-color .2s}
+.card:hover{transform:translateY(-4px);box-shadow:0 14px 30px -18px color-mix(in srgb,var(--ink) 40%,transparent);border-color:var(--c)}
+.card .toy{width:72px;margin-bottom:4px}
+.card h3{margin:0;font-size:17px;line-height:1.25}
+.card p{margin:0;color:var(--soft);font-size:14.5px;line-height:1.5}
+.card a{font-size:14px;font-weight:700;min-height:44px;display:inline-flex;align-items:center}
+.card .try{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--pr)}
+.chapter,.lab,.band,footer{overflow-x:clip}
+.js .reveal{opacity:0;transform:translateY(26px);transition:opacity .7s var(--ease),transform .7s var(--ease);transition-delay:calc(var(--i,0)*45ms)}
+.js .reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.js .reveal{opacity:1;transform:none;transition:none}}
+.lab{padding:clamp(40px,8vw,110px) max(5vw,16px);border-top:1px solid var(--rule)}
+.lab h2,.band h2{font-size:clamp(28px,4.4vw,48px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px}
+.lab>p{max-width:60ch;color:var(--soft)}
+.pg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:18px}
+@media (max-width:760px){.pg{grid-template-columns:1fr}}
+.pg label{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+.pg select,.pg textarea{width:100%;background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-radius:12px;padding:12px;font-size:15px}
+.pg textarea{min-height:230px;resize:vertical;line-height:1.5}
+.pg pre{margin:0;min-height:230px;background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px;line-height:1.55}
+.btn{min-height:48px;padding:0 22px;border-radius:999px;border:0;background:var(--ink);color:var(--bg);font-weight:700;font-size:16px;cursor:pointer}
+.btn[disabled]{opacity:.55;cursor:progress}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
+.note{color:var(--soft);font-size:14px}.err{color:light-dark(#b3141f,#ff8a92)}
+.band{padding:clamp(40px,8vw,100px) max(5vw,16px);border-top:1px solid var(--rule);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px}
+.band .box{background:var(--panel);border:1px solid var(--rule);border-radius:18px;padding:22px}
+.band .box p{color:var(--soft);margin:6px 0 14px}
+footer{padding:28px max(5vw,16px) 48px;border-top:1px solid var(--rule);color:var(--soft);font-size:14px}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="bar" aria-hidden="true"></div>
+<nav class="top" aria-label="Site">
+ <b>Blue Layer Systems</b>
+ <a href="#story" class="opt">Story</a><a href="#playground">Try it</a><a href="lab/">Full lab</a><a href="vip/" class="opt">Members</a>
+</nav>
+<header class="hero">
+ <div class="floaters" id="floaters" aria-hidden="true"></div>
+ <h1 id="title">87 algorithms that keep production running</h1>
+ <p>Scroll down. Each chapter follows one request through a real system, and every algorithm along the way is real Go that you can read, run and break.</p>
+ <a class="go" href="#story">Start the story <span aria-hidden="true">↓</span></a>
+</header>
+<main id="main"><div id="story"></div>
+ <section class="lab" id="playground" aria-labelledby="pg-h">
+  <h2 id="pg-h">Run the real code</h2>
+  <p>These experiments call the same Go packages the tests cover, compiled to WebAssembly and running on your device. Nothing you type leaves this page.</p>
+  <div class="pg">
+   <div><label for="pg-exp">Experiment</label><select id="pg-exp"></select>
+    <label for="pg-in" style="margin-top:12px">Input (edit it)</label><textarea id="pg-in" spellcheck="false"></textarea>
+    <div class="row"><button class="btn" id="pg-run" type="button">Run</button><span class="note" id="pg-status" role="status">Loads about 2 MB the first time you press Run.</span></div></div>
+   <div><label for="pg-out">Result</label><pre id="pg-out" tabindex="0" aria-live="polite">Press Run.</pre></div>
+  </div>
+ </section>
+ <section class="band" aria-label="More">
+  <div class="box"><h2>The full lab</h2><p>Catalogue, ten sandboxes, 22 incident drills and the sources behind every entry, all offline.</p><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="lab/">Open the lab</a></div>
+  <div class="box"><h2>Members area</h2><p>Deeper walkthroughs and build notes are coming. They will sit behind a login.</p><a href="vip/">Go to members area</a></div>
+ </section>
+</main>
+<footer>Source on <a href="https://github.com/CalmAfterReboot/bls-algo-lab">GitHub</a>. Built and tested by a GitLab pipeline. Every figure here is decoration; the names and text carry the meaning.</footer>
+<script id="story-data" type="application/json">{"domains":[{"slug":"networking","title":"Networking \u0026 Traffic Control","color":"#38bdf8","summary":"CIDR matching, ingress rate limiting, traffic shaping, load balancing, circuit breaking and transport-layer DoS defence.","chapter":"A request arrives. Before anything else, decide whether to let it in and where to send it.","toy":"bucket"},{"slug":"security","title":"Cybersecurity \u0026 Cryptography","color":"#f43f5e","summary":"Password hashing, authenticated encryption, key derivation and agreement, signatures, post-quantum KEM, timing-safe checks, detection engineering and tamper-evident logs.","chapter":"Now prove who sent it, and that nobody changed it on the way.","toy":"lock"},{"slug":"graphs","title":"Identity, Access \u0026 Graph Analysis","color":"#a78bfa","summary":"Attack-path discovery, nested-group cycle detection, blast-radius clustering, relationship-based access control and network topology analysis.","chapter":"Who may do what is a graph question: walk the edges and the answer falls out.","toy":"graph"},{"slug":"storage","title":"Storage Engines \u0026 Indexing","color":"#fbbf24","summary":"B+ and LSM trees, probabilistic filters, crash-safe write-ahead logs, inverted indexes, compressed bitmaps and concurrent maps.","chapter":"Write it down so it survives a crash, and find it again in microseconds.","toy":"blocks"},{"slug":"distributed","title":"Distributed Systems \u0026 Consensus","color":"#34d399","summary":"Sharding and placement, leader election and quorums, membership, causal clocks, fencing locks, sagas, CRDTs, IDs and failure detection.","chapter":"One machine is never enough. Agree on order, ownership and who is still alive.","toy":"ring"},{"slug":"telemetry","title":"Parsing, Streaming \u0026 Telemetry","color":"#fb923c","summary":"Linear-time regex, state-machine parsers, heavy-hitter sketches, streaming percentiles, sampling, bounded JSON decoding and smoothing.","chapter":"You cannot fix what you cannot see. Count, sample and parse at line rate.","toy":"dial"},{"slug":"pipelines","title":"CI/CD, Build Systems \u0026 Pipelines","color":"#2dd4bf","summary":"DAG scheduling, content-defined chunking, diffs, content addressing, dependency resolution, canary statistics and deterministic rollouts.","chapter":"Ship the change: order the steps, diff the output, roll out a little at a time.","toy":"conveyor"},{"slug":"compression","title":"Compression \u0026 Wire Efficiency","color":"#818cf8","summary":"Safe decompression, fast codecs, dictionaries, time-series and integer encodings, pre-compressed assets, delta sync, erasure codes and checksums.","chapter":"Every byte on the wire costs money. Squeeze it, check it, rebuild it if it breaks.","toy":"press"},{"slug":"optimisation","title":"Runtime Optimisation \u0026 Scheduling","color":"#f472b6","summary":"Scan-resistant caches, bin packing, zero-copy I/O, pooling and bounded buffers, jittered retries, cardinality estimation, bounded parallelism, coalescing, priority queues and timer wheels.","chapter":"Finally, make it fast without making it fragile.","toy":"clock"}],"entries":[{"id":"lpm","name":"Longest-prefix match (IP prefix trie)","summary":"Find the most specific CIDR that contains an address in at most 32 (IPv4) or 128 (IPv6) steps, however many rules there are.","domain":"networking","toy":"tree"},{"id":"tokenbucket","name":"Token bucket rate limiter","summary":"Allow bursts up to a capacity, then a steady refill rate; each request spends a token or is refused.","domain":"networking","toy":"bucket"},{"id":"slidingwindow","name":"Sliding-window counter","summary":"Approximate a true sliding window with two fixed windows: the previous window's count is weighted by how much of it still overlaps.","domain":"networking","toy":"bucket"},{"id":"gcra","name":"GCRA (Generic Cell Rate Algorithm)","summary":"A token bucket stored as one timestamp: the theoretical arrival time (TAT) of the next request.","domain":"networking","toy":"bucket"},{"id":"leakybucket","name":"Leaky bucket (pacer)","summary":"Release work at a strictly even rate, smoothing bursts into a steady stream.","domain":"networking","toy":"bucket"},{"id":"swrr","name":"Smooth weighted round-robin","summary":"nginx's algorithm: send traffic in proportion to weights while interleaving picks, so a heavy backend never gets long back-to-back runs.","domain":"networking","toy":"ring"},{"id":"p2c","name":"Power of two choices (P2C)","summary":"Pick two backends at random and send the request to the less loaded one.","domain":"networking","toy":"ring"},{"id":"breaker","name":"Circuit breaker","summary":"Stop calling a failing dependency for a while, then probe it, instead of piling more load onto it.","domain":"networking","toy":"dial"},{"id":"syncookies","name":"SYN cookies (audit)","summary":"Under a SYN flood the kernel encodes connection state in the initial sequence number instead of keeping a half-open entry; this package checks that defence is configured.","domain":"networking","toy":"sieve"},{"id":"dijkstra","name":"Dijkstra shortest path","summary":"Lowest-cost path from a source in a graph with non-negative edge weights, using a priority queue.","domain":"networking","toy":"graph"},{"id":"pwhash","name":"Argon2id password hashing","summary":"A memory-hard, salted, deliberately slow hash so stolen password tables are expensive to crack on GPUs.","domain":"security","toy":"lock"},{"id":"ctcompare","name":"Constant-time comparison","summary":"Compare secrets in time that does not depend on where they first differ.","domain":"security","toy":"lock"},{"id":"keyderive","name":"HKDF key derivation (RFC 5869)","summary":"Turn one high-entropy secret into many independent keys, each bound to a purpose.","domain":"security","toy":"lock"},{"id":"totp","name":"TOTP / HOTP one-time passwords","summary":"Six-digit codes from HMAC of a shared secret and the current 30-second time step.","domain":"security","toy":"clock"},{"id":"tokens","name":"CSPRNG tokens and PKCE","summary":"Unguessable identifiers from the operating system's cryptographic random source.","domain":"security","toy":"lock"},{"id":"aesgcm","name":"AES-256-GCM authenticated encryption","summary":"Encrypt and authenticate in one pass; any tampering with ciphertext or context fails decryption.","domain":"security","toy":"lock"},{"id":"xchacha","name":"XChaCha20-Poly1305","summary":"A stream-cipher AEAD with a 192-bit nonce, large enough to pick at random for every message without a counter.","domain":"security","toy":"lock"},{"id":"signing","name":"Ed25519 signatures","summary":"Fast, deterministic signatures on Curve25519; verification needs only the 32-byte public key.","domain":"security","toy":"lock"},{"id":"keyagree","name":"X25519 key agreement","summary":"Two parties derive the same shared secret from their own private key and the other's public key.","domain":"security","toy":"lock"},{"id":"hmacsig","name":"HMAC-SHA256 webhook signatures","summary":"Prove a request came from someone holding the shared secret and was not modified or replayed.","domain":"security","toy":"lock"},{"id":"pqkem","name":"Hybrid ML-KEM-768 (post-quantum KEM)","summary":"Combine a classical and a lattice-based key exchange so the session survives a break of either.","domain":"security","toy":"lock"},{"id":"ahocorasick","name":"Aho-Corasick multi-pattern matching","summary":"Find every occurrence of thousands of literal strings in one pass over the input.","domain":"security","toy":"sieve"},{"id":"entropy","name":"Shannon entropy (secret detection)","summary":"Measure how random a string looks; long, high-entropy tokens next to names like 'key' or 'secret' are likely credentials.","domain":"security","toy":"sieve"},{"id":"similarity","name":"Levenshtein, Jaro-Winkler and look-alike domains","summary":"Score how close two strings are, to catch typosquats and homoglyph domains.","domain":"security","toy":"sieve"},{"id":"merkle","name":"Merkle tree (RFC 9162 transparency log)","summary":"A binary hash tree whose root commits to every entry; short proofs show one entry is included.","domain":"security","toy":"tree"},{"id":"shamir","name":"Shamir's secret sharing","summary":"Split a secret into n shares so that any k recover it and k-1 reveal nothing.","domain":"security","toy":"lock"},{"id":"envelope","name":"Envelope encryption","summary":"Encrypt data with a fresh data key, then encrypt that key with a master key held in a KMS or HSM.","domain":"security","toy":"lock"},{"id":"spkipin","name":"SPKI pinning with X.509 validation","summary":"On top of normal chain validation, require that the peer's chain contains a known public key.","domain":"security","toy":"lock"},{"id":"bfs","name":"Breadth-first search (attack paths, blast radius)","summary":"Explore a graph level by level; the first time a node is reached is via a fewest-hop path.","domain":"graphs","toy":"graph"},{"id":"cycles","name":"Three-colour DFS cycle detection","summary":"Depth-first search with white/grey/black marks; reaching a grey node means a cycle.","domain":"graphs","toy":"graph"},{"id":"scc","name":"Tarjan's strongly connected components","summary":"Partition a directed graph into maximal groups in which every node can reach every other.","domain":"graphs","toy":"graph"},{"id":"unionfind","name":"Union-find (disjoint set)","summary":"Merge items into groups and ask whether two items are in the same group in near-constant time.","domain":"graphs","toy":"graph"},{"id":"rebac","name":"Zanzibar-style ReBAC","summary":"Authorise by walking relationship tuples such as document:budget#viewer@group:finance#member.","domain":"graphs","toy":"graph"},{"id":"mst","name":"Minimum spanning tree (Kruskal)","summary":"Connect every node with the lowest total edge cost and no cycles.","domain":"graphs","toy":"graph"},{"id":"maxflow","name":"Max-flow / min-cut (Edmonds-Karp)","summary":"The most that can flow from source to sink, and the cheapest set of edges whose removal disconnects them.","domain":"graphs","toy":"graph"},{"id":"bplustree","name":"B+ tree","summary":"A wide, shallow balanced tree: internal nodes hold only keys, leaves hold values and are linked for range scans.","domain":"storage","toy":"tree"},{"id":"lsm","name":"LSM tree (log-structured merge)","summary":"Buffer writes in memory, flush them as immutable sorted files, and merge files in the background.","domain":"storage","toy":"blocks"},{"id":"bloom","name":"Bloom filter","summary":"A bit array that answers 'definitely not present' or 'probably present' in a few bytes per item.","domain":"storage","toy":"sieve"},{"id":"cuckoo","name":"Cuckoo filter","summary":"A compact set-membership filter like Bloom, but it supports deletion by storing small fingerprints.","domain":"storage","toy":"sieve"},{"id":"wal","name":"Write-ahead log","summary":"Append every change to a log and fsync it before applying, so a crash can be replayed to a consistent state.","domain":"storage","toy":"blocks"},{"id":"invindex","name":"Inverted index","summary":"Map each term to the sorted list of documents that contain it, so queries intersect lists instead of scanning text.","domain":"storage","toy":"blocks"},{"id":"shardedmap","name":"Swiss-table map, sharded","summary":"Go's map uses Swiss tables since 1.24; sharding it across locks gives a concurrent map without one global mutex.","domain":"storage","toy":"blocks"},{"id":"roaring","name":"Roaring bitmaps","summary":"Compressed sets of 32-bit integers that stay fast for AND, OR and count.","domain":"storage","toy":"blocks"},{"id":"skiplist","name":"Skip list","summary":"A sorted linked list with express lanes; random tower heights give balanced-tree performance without rebalancing.","domain":"storage","toy":"tree"},{"id":"hashring","name":"Consistent hashing with virtual nodes","summary":"Place nodes and keys on a hash ring; a key belongs to the next node clockwise, so adding a node moves only about 1/n of keys.","domain":"distributed","toy":"ring"},{"id":"jumphrw","name":"Jump consistent hash and rendezvous (HRW) hashing","summary":"Map keys to buckets with no ring state: jump hash for numbered buckets, rendezvous for named, weighted nodes.","domain":"distributed","toy":"ring"},{"id":"raftquorum","name":"Raft consensus (quorums and leader gating)","summary":"A replicated log is safe when every write is committed by a majority and only a verified leader serves linearisable reads.","domain":"distributed","toy":"dial"},{"id":"swim","name":"SWIM gossip membership","summary":"Detect failed members with random probes and spread membership changes epidemically.","domain":"distributed","toy":"dial"},{"id":"hlc","name":"Hybrid logical clocks and vector clocks","summary":"Timestamps close to wall-clock time that still respect causality when clocks drift.","domain":"distributed","toy":"clock"},{"id":"fencedlock","name":"Distributed locks with fencing tokens","summary":"A lease alone cannot stop a paused ex-holder; a monotonically increasing token checked by the resource can.","domain":"distributed","toy":"lock"},{"id":"saga","name":"Saga (compensating transactions)","summary":"Run a multi-system change as local steps; if one fails, undo the completed ones in reverse.","domain":"distributed","toy":"conveyor"},{"id":"crdt","name":"CRDTs (G-Counter, PN-Counter, OR-Set)","summary":"Replicated data types whose merge is commutative, associative and idempotent, so replicas converge without coordination.","domain":"distributed","toy":"blocks"},{"id":"ulid","name":"ULID and time-ordered IDs","summary":"128-bit IDs: 48 bits of milliseconds then 80 random bits, Crockford base32, so they sort by creation time.","domain":"distributed","toy":"clock"},{"id":"phiaccrual","name":"φ accrual failure detector","summary":"Instead of a yes/no timeout, output a suspicion level φ that grows the longer a heartbeat is overdue relative to history.","domain":"distributed","toy":"dial"},{"id":"re2scan","name":"Linear-time regex (RE2)","summary":"Go's regexp compiles to an automaton simulated in time linear in the input, so a crafted string cannot trigger catastrophic backtracking.","domain":"telemetry","toy":"sieve"},{"id":"lexer","name":"State-function lexer and parser","summary":"Tokenise structured text with a state machine where each state is a function that returns the next state.","domain":"telemetry","toy":"conveyor"},{"id":"countmin","name":"Count-Min sketch and top-K","summary":"Estimate the frequency of any item in a stream using a small fixed grid of counters; estimates never undercount.","domain":"telemetry","toy":"sieve"},{"id":"hdr","name":"HDR histogram (latency percentiles)","summary":"Record values across a huge range in fixed memory with a bounded relative error, then read any percentile.","domain":"telemetry","toy":"dial"},{"id":"reservoir","name":"Reservoir sampling","summary":"Keep a uniform random sample of k items from a stream of unknown length in O(k) memory.","domain":"telemetry","toy":"sieve"},{"id":"jsonstream","name":"Streaming JSON decoding","summary":"Decode huge JSON exports one record at a time instead of loading the whole document into memory.","domain":"telemetry","toy":"conveyor"},{"id":"ewma","name":"EWMA (exponentially weighted moving average)","summary":"Smooth a noisy metric with one number per series: new = α × sample + (1 - α) × old.","domain":"telemetry","toy":"dial"},{"id":"toposort","name":"Topological sort (Kahn's algorithm)","summary":"Order the nodes of a DAG so every dependency comes before its dependents, grouping independent nodes into waves.","domain":"pipelines","toy":"graph"},{"id":"fastcdc","name":"Content-defined chunking (FastCDC)","summary":"Cut a stream where a rolling hash of the content hits a pattern, so an insertion only changes nearby chunks.","domain":"pipelines","toy":"blocks"},{"id":"myersdiff","name":"Myers diff","summary":"The shortest edit script between two sequences, found by searching diagonals of the edit graph.","domain":"pipelines","toy":"conveyor"},{"id":"contentaddr","name":"Content addressing","summary":"Name an artefact by the hash of its bytes, so the name proves what the content is.","domain":"pipelines","toy":"blocks"},{"id":"mvs","name":"Minimal Version Selection (MVS)","summary":"Go's dependency resolution: take, for each module, the highest of the minimum versions any requirement asks for.","domain":"pipelines","toy":"graph"},{"id":"canary","name":"Mann-Whitney U canary gating","summary":"Decide whether a canary's latency is worse than baseline without assuming a normal distribution.","domain":"pipelines","toy":"dial"},{"id":"rollout","name":"Deterministic rollout bucketing","summary":"Hash each user or device into a stable bucket so raising a rollout percentage only ever adds people.","domain":"pipelines","toy":"dial"},{"id":"zstdsafe","name":"Zstandard with bomb protection","summary":"Fast, high-ratio compression; the safety work is on the decompression side, where input is untrusted.","domain":"compression","toy":"press"},{"id":"fastcodec","name":"LZ4 and S2 (Snappy-class) fast codecs","summary":"Byte-oriented LZ77 compressors without entropy coding: modest ratios at memory-like speeds.","domain":"compression","toy":"press"},{"id":"zstddict","name":"Dictionary compression","summary":"Prime the compressor with typical content so even small records find matches.","domain":"compression","toy":"press"},{"id":"gorilla","name":"Gorilla time-series compression","summary":"Delta-of-delta timestamps and XOR-encoded floats squeeze regular metrics into a few bits per sample.","domain":"compression","toy":"press"},{"id":"varint","name":"Varint and zig-zag encoding","summary":"Store integers in as few bytes as their magnitude needs: 7 bits per byte with a continuation bit.","domain":"compression","toy":"press"},{"id":"brotliasset","name":"Brotli pre-compressed assets","summary":"Compress static files once at the highest level, then serve the best encoding each client accepts.","domain":"compression","toy":"press"},{"id":"rsyncdelta","name":"rsync rolling-checksum delta","summary":"Send only the parts of a file the other side lacks, found with a rolling weak checksum and a strong hash.","domain":"compression","toy":"press"},{"id":"erasure","name":"Erasure coding (XOR parity and Reed-Solomon)","summary":"Split data into k shards plus m parity shards; any k of the k+m rebuild the original.","domain":"compression","toy":"blocks"},{"id":"checksum","name":"CRC-32C and xxHash","summary":"Fast integrity checks and bucketing hashes for accidental corruption, not attackers.","domain":"compression","toy":"press"},{"id":"tinylfu","name":"W-TinyLFU cache","summary":"A bounded cache that admits a new item only if it is likely to be used more than the item it would evict.","domain":"optimisation","toy":"sieve"},{"id":"binpack","name":"Bin packing (First-Fit Decreasing)","summary":"Place workloads largest-first onto the first host that fits in every resource dimension.","domain":"optimisation","toy":"blocks"},{"id":"zerocopy","name":"Zero-copy file serving (sendfile, splice)","summary":"Let the kernel move bytes from the page cache to the socket without copying them through user space.","domain":"optimisation","toy":"conveyor"},{"id":"bufpool","name":"Buffer pooling and bounded ring buffers","summary":"Reuse allocations on hot paths and cap queues so a stalled consumer cannot exhaust memory.","domain":"optimisation","toy":"blocks"},{"id":"backoff","name":"Exponential backoff with full jitter","summary":"Retry with delays that grow exponentially and are randomised, so clients do not retry in lockstep.","domain":"optimisation","toy":"clock"},{"id":"hll","name":"HyperLogLog","summary":"Estimate the number of distinct items in a stream with a few kilobytes, at about 1.04/√m relative error.","domain":"optimisation","toy":"sieve"},{"id":"boundedpar","name":"Bounded parallelism (over Go's work-stealing scheduler)","summary":"Run many tasks concurrently with a hard cap and cancel the rest on the first error.","domain":"optimisation","toy":"conveyor"},{"id":"coalesce","name":"Singleflight (request coalescing)","summary":"When many callers ask for the same key at once, run one fetch and share its result.","domain":"optimisation","toy":"conveyor"},{"id":"pqueue","name":"Priority queue with aging","summary":"A binary heap that pops the most urgent item, where waiting time slowly raises an item's priority.","domain":"optimisation","toy":"blocks"},{"id":"timingwheel","name":"Hierarchical timing wheel","summary":"O(1) timer insert and cancel for millions of timeouts, by bucketing deadlines into wheels of slots.","domain":"optimisation","toy":"ring"}],"experiments":{"bloom":"bloom","hll":"hll","jumphrw":"jump","lpm":"lpm","merkle":"merkle","myersdiff":"diff","swrr":"swrr","tokenbucket":"tokenbucket","toposort":"toposort","varint":"varint"},"samples":{"bloom":"capacity=1000\nfalse-positive=0.01\nadd: alice bob carol\ntest: alice dave eve","diff":"port: 8080\nreplicas: 2\nimage: gateway:1.3\n---\nport: 8080\nreplicas: 3\nimage: gateway:1.4\nlimits: 512Mi","hll":"precision=12\nunique-items=100000","jump":"buckets=4\ngrow-to=5\nkeys=2000","lpm":"# prefix label, then ips to look up\n10.0.0.0/8 corp\n10.20.0.0/16 corp-lab\n192.0.2.0/24 blocked\nlookup: 10.20.3.4 10.9.9.9 192.0.2.77 8.8.8.8","merkle":"# one log entry per line; prove=index\nprove=2\ndeploy v1.4.0\nrotate key 7\ngrant ops-read\nrevoke temp-admin","swrr":"# backend=weight, then how many picks\napi-a=5\napi-b=2\napi-c=1\npicks=8","tokenbucket":"rate=2\nburst=3\n# millisecond offsets of requests\nrequests: 0 10 20 30 40 600 700 2000","toposort":"# step: what it needs\nbuild:\ntest: build\nscan: build\nimage: test scan\ndeploy-dev: image\ndeploy-prod: deploy-dev","varint":"ids: 3 7 12 13 400 401 402 100000"}}</script>
+<script>
+/* Toy figures: one small animated SVG per algorithm, drawn by kind.
+   Shared by the lab (lab/index.html) and the story page (web/index.html); gencat
+   inlines this file at the __TOYS_JS__ marker. Toys are decorative (aria-hidden):
+   every toy sits next to a text name, so nothing is conveyed by the picture alone.
+   A toy animates only while it has the class "play" (set when on screen or
+   poked); prefers-reduced-motion stops all motion. */
+const TOY_CSS = `
+.toy{display:block;width:100%;height:auto;overflow:visible}
+.toy .bd{fill:var(--tc);stroke:var(--ink);stroke-width:2.5}
+.toy .ln{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.toy .fx{fill:var(--bg);stroke:var(--ink);stroke-width:2}
+.toy .ey{fill:var(--ink)}
+.toy .hi{fill:var(--tc)}
+.toy *{transform-box:fill-box;transform-origin:center}
+.toy.play .drop{animation:t-drop 1.6s cubic-bezier(.5,0,.75,0) infinite}
+.toy.play .drop:nth-of-type(2){animation-delay:.55s}.toy.play .drop:nth-of-type(3){animation-delay:1.1s}
+.toy.play .leak{animation:t-leak 1.6s ease-in infinite}
+.toy.play .spin{animation:t-spin 5s linear infinite;transform-origin:50% 50%}
+.toy.play .needle{animation:t-needle 2.4s ease-in-out infinite;transform-origin:50% 100%}
+.toy.play .pop{animation:t-pop 2.4s ease-in-out infinite}
+.toy.play .pop:nth-of-type(2n){animation-delay:.4s}.toy.play .pop:nth-of-type(3n){animation-delay:.8s}
+.toy.play .shackle{animation:t-shackle 2.4s ease-in-out infinite}
+.toy.play .bit{animation:t-bit 1.8s steps(1) infinite}
+.toy.play .bit:nth-of-type(3n){animation-delay:.6s}.toy.play .bit:nth-of-type(3n+1){animation-delay:1.2s}
+.toy.play .stack{animation:t-stack 2.4s ease-out infinite}
+.toy.play .stack:nth-of-type(2){animation-delay:.3s}.toy.play .stack:nth-of-type(3){animation-delay:.6s}
+.toy.play .squeeze{animation:t-squeeze 1.8s ease-in-out infinite;transform-origin:50% 100%}
+.toy.play .belt{animation:t-belt 1.2s linear infinite}
+.toy.play .hand{animation:t-spin 3s linear infinite;transform-origin:50% 100%}
+.toy.play .blink{animation:t-blink 4s infinite}
+@keyframes t-drop{0%{transform:translateY(-14px);opacity:0}20%{opacity:1}100%{transform:translateY(26px);opacity:0}}
+@keyframes t-leak{0%,40%{transform:translateY(0);opacity:0}50%{opacity:1}100%{transform:translateY(16px);opacity:0}}
+@keyframes t-spin{to{transform:rotate(360deg)}}
+@keyframes t-needle{0%,100%{transform:rotate(-50deg)}50%{transform:rotate(50deg)}}
+@keyframes t-pop{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
+@keyframes t-shackle{0%,60%,100%{transform:translateY(0)}75%{transform:translateY(-7px)}}
+@keyframes t-bit{0%{fill:var(--bg)}50%{fill:var(--tc)}}
+@keyframes t-stack{0%{transform:translateY(-18px);opacity:0}40%,100%{transform:translateY(0);opacity:1}}
+@keyframes t-squeeze{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.62)}}
+@keyframes t-belt{to{transform:translateX(-16px)}}
+@keyframes t-blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@media (prefers-reduced-motion:reduce){.toy *{animation:none!important}}`;
+/* eyes give every toy the same friendly face; the body differs per kind */
+const toyEyes = (x, y) => `<g class="blink"><circle class="ey" cx="${x - 7}" cy="${y}" r="2.6"/><circle class="ey" cx="${x + 7}" cy="${y}" r="2.6"/></g>`;
+const TOY_KINDS = {
+ bucket: () => `<circle class="hi drop" cx="50" cy="16" r="5"/><circle class="hi drop" cx="42" cy="16" r="5"/><circle class="hi drop" cx="58" cy="16" r="5"/>
+  <path class="bd" d="M24 38h52l-6 44a6 6 0 0 1-6 5H36a6 6 0 0 1-6-5z"/>${toyEyes(50, 58)}<path class="ln" d="M44 68q6 5 12 0"/><circle class="hi leak" cx="50" cy="92" r="3.5"/>`,
+ dial: () => `<rect class="bd" x="18" y="30" width="64" height="56" rx="16"/><path class="fx" d="M30 70a20 20 0 0 1 40 0z"/>
+  <line class="ln needle" x1="50" y1="70" x2="50" y2="52"/>${toyEyes(50, 44)}<circle class="ey" cx="50" cy="70" r="3"/>`,
+ tree: () => `<path class="ln" d="M50 30L30 58M50 30l20 28M30 58l-10 22M30 58l10 22M70 58l-10 22M70 58l10 22"/>
+  <circle class="bd pop" cx="50" cy="28" r="12"/>${toyEyes(50, 27)}<circle class="bd pop" cx="30" cy="58" r="7"/><circle class="bd pop" cx="70" cy="58" r="7"/>
+  <circle class="fx pop" cx="20" cy="82" r="5"/><circle class="fx pop" cx="40" cy="82" r="5"/><circle class="fx pop" cx="60" cy="82" r="5"/><circle class="fx pop" cx="80" cy="82" r="5"/>`,
+ ring: () => `<circle class="bd" cx="50" cy="56" r="30"/><circle class="fx" cx="50" cy="56" r="16"/>${toyEyes(50, 55)}
+  <g class="spin"><circle class="fx" cx="50" cy="26" r="5"/><circle class="fx" cx="80" cy="56" r="5"/><circle class="fx" cx="50" cy="86" r="5"/><circle class="fx" cx="20" cy="56" r="5"/></g>`,
+ graph: () => `<path class="ln" d="M28 36L50 60 76 34M50 60l-20 24M50 60l24 22M28 36l48-2"/>
+  <circle class="bd" cx="50" cy="60" r="13"/>${toyEyes(50, 59)}<circle class="fx pop" cx="28" cy="36" r="6"/><circle class="fx pop" cx="76" cy="34" r="6"/><circle class="fx pop" cx="30" cy="84" r="6"/><circle class="fx pop" cx="74" cy="82" r="6"/>`,
+ lock: () => `<path class="ln shackle" d="M36 44V34a14 14 0 0 1 28 0v10"/><rect class="bd" x="24" y="44" width="52" height="42" rx="10"/>${toyEyes(50, 60)}<path class="ln" d="M50 70v8"/>`,
+ sieve: () => `<path class="bd" d="M16 34h68l-10 44H26z"/>${toyEyes(50, 46)}
+  <rect class="fx bit" x="28" y="58" width="8" height="8" rx="2"/><rect class="fx bit" x="40" y="58" width="8" height="8" rx="2"/><rect class="fx bit" x="52" y="58" width="8" height="8" rx="2"/><rect class="fx bit" x="64" y="58" width="8" height="8" rx="2"/>
+  <circle class="hi drop" cx="50" cy="16" r="4"/><circle class="hi drop" cx="38" cy="16" r="4"/><circle class="hi drop" cx="62" cy="16" r="4"/>`,
+ blocks: () => `<rect class="bd" x="22" y="64" width="56" height="22" rx="5"/>${toyEyes(50, 75)}<rect class="fx stack" x="30" y="44" width="40" height="18" rx="4"/><rect class="fx stack" x="36" y="26" width="28" height="16" rx="4"/><rect class="hi stack" x="42" y="12" width="16" height="12" rx="3"/>`,
+ press: () => `<rect class="ln" x="18" y="16" width="64" height="8" rx="3"/><line class="ln" x1="50" y1="24" x2="50" y2="34"/>
+  <g class="squeeze"><rect class="bd" x="26" y="36" width="48" height="50" rx="12"/>${toyEyes(50, 56)}<path class="ln" d="M44 68q6 4 12 0"/></g>`,
+ conveyor: () => `<rect class="bd" x="14" y="62" width="72" height="20" rx="10"/><circle class="fx" cx="24" cy="72" r="5"/><circle class="fx" cx="76" cy="72" r="5"/>
+  <svg x="14" y="34" width="72" height="28" overflow="hidden"><g class="belt"><rect class="hi" x="2" y="8" width="12" height="12" rx="3"/><rect class="fx" x="18" y="8" width="12" height="12" rx="3"/><rect class="hi" x="34" y="8" width="12" height="12" rx="3"/><rect class="fx" x="50" y="8" width="12" height="12" rx="3"/><rect class="hi" x="66" y="8" width="12" height="12" rx="3"/><rect class="fx" x="82" y="8" width="12" height="12" rx="3"/></g></svg>${toyEyes(50, 72)}`,
+ clock: () => `<circle class="bd" cx="50" cy="56" r="30"/><circle class="fx" cx="50" cy="56" r="20"/><line class="ln hand" x1="50" y1="56" x2="50" y2="40"/><circle class="ey" cx="50" cy="56" r="3"/>
+  <path class="ln" d="M30 28l-6-6M70 28l6-6"/>${toyEyes(50, 82).replace('blink', 'blink" opacity="0')}`
+};
+function toySVG(kind, color, label){
+ const body = (TOY_KINDS[kind] || TOY_KINDS.blocks)();
+ return `<svg class="toy" viewBox="0 0 100 100" style="--tc:${color}" aria-hidden="true" focusable="false"${label ? ` data-label="${label}"` : ''}>${body}</svg>`;
+}
+/* play toys only while they are on screen; saves battery on phones */
+function wireToys(root){
+ if (!document.getElementById('toy-css')){ const s = document.createElement('style'); s.id = 'toy-css'; s.textContent = TOY_CSS; document.head.append(s); }
+ const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('play', e.isIntersecting)), {rootMargin: '0px 0px -10% 0px'}) : null;
+ (root || document).querySelectorAll('svg.toy').forEach(t => io ? io.observe(t) : t.classList.add('play'));
+}
+
+</script>
+<script>
+document.documentElement.classList.add('js');
+const S = JSON.parse(document.getElementById('story-data').textContent);
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const byDom = {}; S.entries.forEach(e => (byDom[e.domain] ||= []).push(e));
+const tried = new Set(Object.values(S.experiments));
+/* hero floaters: one toy per domain */
+const pos = [[4,10],[70,8],[84,48],[58,74],[12,64],[40,24],[24,84],[90,80],[46,52]];
+$('#floaters').innerHTML = S.domains.map((d, i) => `<div class="f" style="left:min(${pos[i%9][0]}%,calc(100% - clamp(56px,10vw,120px)));top:${pos[i%9][1]}%">${toySVG(d.toy, d.color)}</div>`).join('');
+/* chapters */
+$('#story').innerHTML = S.domains.map((d, i) => `<section class="chapter" id="${esc(d.slug)}" aria-labelledby="h-${esc(d.slug)}" style="--c:${esc(d.color)}">
+ <div class="intro reveal"><div class="no">Chapter ${i + 1} of ${S.domains.length}</div><h2 id="h-${esc(d.slug)}">${esc(d.title)}</h2>
+  <p class="tag">${esc(d.chapter)}</p><p class="sum">${esc(d.summary)}</p>${toySVG(d.toy, d.color).replace('class="toy"', 'class="toy big"')}</div>
+ <ul class="cards">${byDom[d.slug].map((e, j) => `<li class="card reveal" style="--i:${j % 6};--c:${esc(d.color)}">${toySVG(e.toy, d.color)}<h3>${esc(e.name)}</h3><p>${esc(e.summary)}</p>
+   <span><a href="lab/#algo-${esc(e.id)}" aria-label="Read the code for ${esc(e.name)}">Read the code →</a>${tried.has(e.id) ? ' <a class="try" href="#playground" data-try="' + esc(e.id) + '" aria-label="Run the ' + esc(e.name) + ' experiment">Run it</a>' : ''}</span></li>`).join('')}</ul></section>`).join('');
+wireToys(document);
+/* reveal on scroll */
+const rv = [...document.querySelectorAll('.reveal')];
+if ('IntersectionObserver' in window){
+ const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }), {rootMargin: '0px 0px -8% 0px', threshold: .08});
+ rv.forEach(el => io.observe(el));
+} else rv.forEach(el => el.classList.add('in'));
+/* playground */
+const sel = $('#pg-exp'), inp = $('#pg-in'), out = $('#pg-out'), st = $('#pg-status'), run = $('#pg-run');
+const names = S.entries.filter(e => S.experiments[e.id]).map(e => ({entry: e.id, exp: S.experiments[e.id], name: e.name}));
+sel.innerHTML = names.map(n => `<option value="${esc(n.exp)}">${esc(n.name)}</option>`).join('');
+let wasm = null;
+function pick(exp){ sel.value = exp; inp.value = S.samples[exp] || ''; }
+function load(){
+ if (wasm) return wasm;
+ st.textContent = 'Loading the Go runtime…';
+ wasm = new Promise((ok, bad) => {
+  const s = document.createElement('script'); s.src = 'wasm_exec.js';
+  s.onerror = () => bad(new Error('could not load wasm_exec.js'));
+  s.onload = async () => {
+   try {
+    const go = new Go(); let r;
+    const ready = new Promise(res => addEventListener('bls-wasm-ready', res, {once: true}));
+    try { r = await WebAssembly.instantiateStreaming(fetch('lab.wasm'), go.importObject); }
+    catch (_) { const b = await (await fetch('lab.wasm')).arrayBuffer(); r = await WebAssembly.instantiate(b, go.importObject); }
+    go.run(r.instance); await ready; ok();
+   } catch (e) { bad(e); }
+  };
+  document.head.append(s);
+ });
+ wasm.catch(() => { wasm = null; });
+ return wasm;
+}
+sel.addEventListener('change', () => pick(sel.value));
+document.addEventListener('click', e => { const a = e.target.closest('[data-try]'); if (!a) return; const n = names.find(x => x.entry === a.dataset.try); if (n) pick(n.exp); });
+run.addEventListener('click', async () => {
+ run.disabled = true; out.classList.remove('err');
+ try { await load(); const r = blsRun(sel.value, inp.value); st.textContent = 'Ran on your device.'; out.textContent = r.err ? 'Error: ' + r.err : r.out; if (r.err) out.classList.add('err'); }
+ catch (e) { st.textContent = 'Could not start the Go runtime.'; out.textContent = 'Error: ' + e.message + '\nThe code is still readable in the lab.'; out.classList.add('err'); }
+ finally { run.disabled = false; }
+});
+pick(names[0].exp);
+</script>
+</body>
+</html>

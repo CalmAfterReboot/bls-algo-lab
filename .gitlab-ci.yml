@@ -1,0 +1,89 @@
+# GitLab CI/CD for bls-algo-lab. GitHub is the source of truth; .github/workflows/mirror.yml
+# pushes every branch here, and this pipeline builds, checks and deploys.
+#
+# Risk tiers
+#   verify, heavy, vuln, site, e2e   READ-ONLY (build and test; write only job artifacts)
+#   deploy                           PRODUCTION: publishes public/ to Cloudflare Pages. main only.
+#
+# Variables to set in Settings > CI/CD > Variables (masked + protected):
+#   CLOUDFLARE_API_TOKEN   scoped to Account > Cloudflare Pages > Edit, this account only
+#   CLOUDFLARE_ACCOUNT_ID
+#   CF_PAGES_PROJECT       optional, defaults to bls-algo-lab
+
+stages: [verify, build, test, deploy]
+
+default:
+  image: golang:1.27.4-bookworm
+  interruptible: true
+
+variables:
+  GOTOOLCHAIN: local
+  GOWORK: "off"
+  GOPATH: $CI_PROJECT_DIR/.go
+  GOFLAGS: -mod=readonly
+  CF_PAGES_PROJECT: bls-algo-lab
+
+.gocache: &gocache
+  cache:
+    key: go-$CI_JOB_NAME-${CI_COMMIT_REF_SLUG}
+    paths: [.go/pkg/mod/]
+
+verify:
+  stage: verify
+  <<: *gocache
+  script:
+    - test -z "$(gofmt -l . | grep -v '^.go/')" || (gofmt -l . ; exit 1)
+    - go vet ./...
+    - go vet -tags adapters ./...
+    - go test -race -count=1 ./...
+    - go test -race -count=1 -tags adapters ./...
+    - go run ./tools/gencat -check   # generated docs, lab and story page match the catalogue
+
+vuln:
+  stage: verify
+  <<: *gocache
+  script:
+    - go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+    - go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -tags adapters ./...
+
+heavy:
+  stage: verify
+  <<: *gocache
+  parallel:
+    matrix:
+      - MOD: [bleve, etcd, hashicorp, openbao, openfga, pebble, temporal]
+  script:
+    - cd heavy/$MOD && go vet ./... && go test -count=1 ./...
+
+site:
+  stage: build
+  <<: *gocache
+  script:
+    - make site
+  artifacts:
+    paths: [public/]
+    expire_in: 1 week
+
+e2e:
+  stage: test
+  image: mcr.microsoft.com/playwright:v1.63.0-noble
+  needs: [site]
+  script:
+    - cd e2e && npm ci --no-audit --no-fund && npx playwright test --trace off
+  artifacts:
+    when: on_failure
+    paths: [e2e/test-results/]
+    expire_in: 1 week
+
+deploy:
+  stage: deploy
+  image: node:22-bookworm-slim
+  needs: [site, e2e, verify, vuln]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CLOUDFLARE_API_TOKEN
+  resource_group: production
+  environment:
+    name: production
+    url: https://lab.bluelayersystems.com
+  script:
+    - npx --yes wrangler@4 pages deploy public --project-name "$CF_PAGES_PROJECT" --branch main --commit-hash "$CI_COMMIT_SHA"

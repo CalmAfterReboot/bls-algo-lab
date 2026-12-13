@@ -115,5 +115,10 @@ func generate(fsys fs.FS) (map[string][]byte, error) {
 	if out["lab/index.html"], err = labHTML(tmpl, data); err != nil {
 		return nil, err
 	}
+	if page, err := storyPage(fsys, m); err != nil {
+		return nil, err
+	} else if page != nil {
+		out["web/index.html"] = page
+	}
 	return out, nil
 }

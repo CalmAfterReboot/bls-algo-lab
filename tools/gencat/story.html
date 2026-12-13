@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blue Layer Systems · 87 algorithms that keep production running</title>
+<meta name="description" content="A story-driven tour of 87 production algorithms in Go, with live experiments that run in your browser.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfcfe,#0b0f17);--ink:light-dark(#10131a,#eef1f8);--soft:light-dark(#4b5263,#a9b2c6);--rule:light-dark(#dde1ea,#222a39);--panel:light-dark(#fff,#121826);--pr:light-dark(#0b4f8a,#7cb8f2);--ease:cubic-bezier(.2,.7,.2,1)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+a{color:var(--pr)}
+:focus-visible{outline:3px solid var(--pr);outline-offset:3px;border-radius:4px}
+code,pre,textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.skip{position:absolute;left:-999px;top:8px;background:var(--panel);padding:10px 14px;z-index:30}.skip:focus{left:8px}
+.bar{position:fixed;inset:0 0 auto 0;height:4px;background:var(--pr);transform:scaleX(0);transform-origin:0 50%;z-index:20}
+@supports (animation-timeline:scroll()){.bar{animation:grow linear both;animation-timeline:scroll(root)}@keyframes grow{to{transform:scaleX(1)}}}
+nav.top{position:sticky;top:0;z-index:15;display:flex;gap:6px;align-items:center;padding:8px max(4vw,12px);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--rule)}
+nav.top b{flex:none;margin-right:auto;font-size:15px;letter-spacing:.02em}
+nav.top a{flex:none;min-height:44px;display:inline-flex;align-items:center;padding:0 12px;color:var(--soft);text-decoration:none;font-weight:600;font-size:15px}
+nav.top a:hover{color:var(--ink)}
+@media (max-width:640px){nav.top a.opt{display:none}}
+.hero{min-height:88svh;overflow:clip;contain:paint;display:grid;align-content:center;gap:28px;padding:clamp(28px,7vw,96px) max(5vw,16px);position:relative;overflow:hidden}
+.hero h1{font-size:clamp(38px,8vw,92px);line-height:1;letter-spacing:-.03em;margin:0;max-width:16ch}
+.hero p{max-width:52ch;font-size:clamp(18px,2.4vw,24px);color:var(--soft);margin:0}
+.hero .go{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:700;text-decoration:none;width:max-content}
+.floaters{position:absolute;inset:0;pointer-events:none;z-index:0}
+.floaters .f{position:absolute;width:clamp(56px,10vw,120px);opacity:.9}
+.hero>*:not(.floaters){position:relative;z-index:1}
+@supports (animation-timeline:view()){.floaters .f{animation:lift linear both;animation-timeline:view();animation-range:exit 0% exit 100%}@keyframes lift{to{transform:translateY(-120px) rotate(14deg);opacity:0}}}
+.chapter{padding:clamp(40px,8vw,110px) max(5vw,16px);border-top:1px solid var(--rule);display:grid;gap:clamp(20px,4vw,48px);grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}
+@media (max-width:860px){.chapter{grid-template-columns:1fr}}
+.intro{position:sticky;top:84px}
+@media (max-width:860px){.intro{position:static}}
+.intro .no{font:700 14px/1 ui-monospace,monospace;letter-spacing:.14em;color:var(--soft);text-transform:uppercase}
+.intro h2{font-size:clamp(30px,5vw,56px);line-height:1.05;letter-spacing:-.02em;margin:10px 0 14px}
+.intro .tag{font-size:clamp(19px,2.2vw,24px);margin:0 0 12px}
+.intro .sum{color:var(--soft);margin:0 0 16px}
+.intro .big{width:clamp(96px,16vw,170px)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:14px;margin:0;padding:0;list-style:none}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:18px;padding:16px;display:grid;grid-template-rows:auto auto 1fr auto;gap:6px;transition:transform .35s var(--ease),box-shadow .35s var(--ease),border-color .2s}
+.card:hover{transform:translateY(-4px);box-shadow:0 14px 30px -18px color-mix(in srgb,var(--ink) 40%,transparent);border-color:var(--c)}
+.card .toy{width:72px;margin-bottom:4px}
+.card h3{margin:0;font-size:17px;line-height:1.25}
+.card p{margin:0;color:var(--soft);font-size:14.5px;line-height:1.5}
+.card a{font-size:14px;font-weight:700;min-height:44px;display:inline-flex;align-items:center}
+.card .try{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--pr)}
+.chapter,.lab,.band,footer{overflow-x:clip}
+.js .reveal{opacity:0;transform:translateY(26px);transition:opacity .7s var(--ease),transform .7s var(--ease);transition-delay:calc(var(--i,0)*45ms)}
+.js .reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.js .reveal{opacity:1;transform:none;transition:none}}
+.lab{padding:clamp(40px,8vw,110px) max(5vw,16px);border-top:1px solid var(--rule)}
+.lab h2,.band h2{font-size:clamp(28px,4.4vw,48px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px}
+.lab>p{max-width:60ch;color:var(--soft)}
+.pg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:18px}
+@media (max-width:760px){.pg{grid-template-columns:1fr}}
+.pg label{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+.pg select,.pg textarea{width:100%;background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-radius:12px;padding:12px;font-size:15px}
+.pg textarea{min-height:230px;resize:vertical;line-height:1.5}
+.pg pre{margin:0;min-height:230px;background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px;line-height:1.55}
+.btn{min-height:48px;padding:0 22px;border-radius:999px;border:0;background:var(--ink);color:var(--bg);font-weight:700;font-size:16px;cursor:pointer}
+.btn[disabled]{opacity:.55;cursor:progress}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
+.note{color:var(--soft);font-size:14px}.err{color:light-dark(#b3141f,#ff8a92)}
+.band{padding:clamp(40px,8vw,100px) max(5vw,16px);border-top:1px solid var(--rule);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px}
+.band .box{background:var(--panel);border:1px solid var(--rule);border-radius:18px;padding:22px}
+.band .box p{color:var(--soft);margin:6px 0 14px}
+footer{padding:28px max(5vw,16px) 48px;border-top:1px solid var(--rule);color:var(--soft);font-size:14px}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="bar" aria-hidden="true"></div>
+<nav class="top" aria-label="Site">
+ <b>Blue Layer Systems</b>
+ <a href="#story" class="opt">Story</a><a href="#playground">Try it</a><a href="lab/">Full lab</a><a href="vip/" class="opt">Members</a>
+</nav>
+<header class="hero">
+ <div class="floaters" id="floaters" aria-hidden="true"></div>
+ <h1 id="title">87 algorithms that keep production running</h1>
+ <p>Scroll down. Each chapter follows one request through a real system, and every algorithm along the way is real Go that you can read, run and break.</p>
+ <a class="go" href="#story">Start the story <span aria-hidden="true">↓</span></a>
+</header>
+<main id="main"><div id="story"></div>
+ <section class="lab" id="playground" aria-labelledby="pg-h">
+  <h2 id="pg-h">Run the real code</h2>
+  <p>These experiments call the same Go packages the tests cover, compiled to WebAssembly and running on your device. Nothing you type leaves this page.</p>
+  <div class="pg">
+   <div><label for="pg-exp">Experiment</label><select id="pg-exp"></select>
+    <label for="pg-in" style="margin-top:12px">Input (edit it)</label><textarea id="pg-in" spellcheck="false"></textarea>
+    <div class="row"><button class="btn" id="pg-run" type="button">Run</button><span class="note" id="pg-status" role="status">Loads about 2 MB the first time you press Run.</span></div></div>
+   <div><label for="pg-out">Result</label><pre id="pg-out" tabindex="0" aria-live="polite">Press Run.</pre></div>
+  </div>
+ </section>
+ <section class="band" aria-label="More">
+  <div class="box"><h2>The full lab</h2><p>Catalogue, ten sandboxes, 22 incident drills and the sources behind every entry, all offline.</p><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="lab/">Open the lab</a></div>
+  <div class="box"><h2>Members area</h2><p>Deeper walkthroughs and build notes are coming. They will sit behind a login.</p><a href="vip/">Go to members area</a></div>
+ </section>
+</main>
+<footer>Source on <a href="https://github.com/CalmAfterReboot/bls-algo-lab">GitHub</a>. Built and tested by a GitLab pipeline. Every figure here is decoration; the names and text carry the meaning.</footer>
+<script id="story-data" type="application/json">__STORY_DATA__</script>
+<script>
+__TOYS_JS__
+</script>
+<script>
+document.documentElement.classList.add('js');
+const S = JSON.parse(document.getElementById('story-data').textContent);
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const byDom = {}; S.entries.forEach(e => (byDom[e.domain] ||= []).push(e));
+const tried = new Set(Object.values(S.experiments));
+/* hero floaters: one toy per domain */
+const pos = [[4,10],[70,8],[84,48],[58,74],[12,64],[40,24],[24,84],[90,80],[46,52]];
+$('#floaters').innerHTML = S.domains.map((d, i) => `<div class="f" style="left:min(${pos[i%9][0]}%,calc(100% - clamp(56px,10vw,120px)));top:${pos[i%9][1]}%">${toySVG(d.toy, d.color)}</div>`).join('');
+/* chapters */
+$('#story').innerHTML = S.domains.map((d, i) => `<section class="chapter" id="${esc(d.slug)}" aria-labelledby="h-${esc(d.slug)}" style="--c:${esc(d.color)}">
+ <div class="intro reveal"><div class="no">Chapter ${i + 1} of ${S.domains.length}</div><h2 id="h-${esc(d.slug)}">${esc(d.title)}</h2>
+  <p class="tag">${esc(d.chapter)}</p><p class="sum">${esc(d.summary)}</p>${toySVG(d.toy, d.color).replace('class="toy"', 'class="toy big"')}</div>
+ <ul class="cards">${byDom[d.slug].map((e, j) => `<li class="card reveal" style="--i:${j % 6};--c:${esc(d.color)}">${toySVG(e.toy, d.color)}<h3>${esc(e.name)}</h3><p>${esc(e.summary)}</p>
+   <span><a href="lab/#algo-${esc(e.id)}" aria-label="Read the code for ${esc(e.name)}">Read the code →</a>${tried.has(e.id) ? ' <a class="try" href="#playground" data-try="' + esc(e.id) + '" aria-label="Run the ' + esc(e.name) + ' experiment">Run it</a>' : ''}</span></li>`).join('')}</ul></section>`).join('');
+wireToys(document);
+/* reveal on scroll */
+const rv = [...document.querySelectorAll('.reveal')];
+if ('IntersectionObserver' in window){
+ const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }), {rootMargin: '0px 0px -8% 0px', threshold: .08});
+ rv.forEach(el => io.observe(el));
+} else rv.forEach(el => el.classList.add('in'));
+/* playground */
+const sel = $('#pg-exp'), inp = $('#pg-in'), out = $('#pg-out'), st = $('#pg-status'), run = $('#pg-run');
+const names = S.entries.filter(e => S.experiments[e.id]).map(e => ({entry: e.id, exp: S.experiments[e.id], name: e.name}));
+sel.innerHTML = names.map(n => `<option value="${esc(n.exp)}">${esc(n.name)}</option>`).join('');
+let wasm = null;
+function pick(exp){ sel.value = exp; inp.value = S.samples[exp] || ''; }
+function load(){
+ if (wasm) return wasm;
+ st.textContent = 'Loading the Go runtime…';
+ wasm = new Promise((ok, bad) => {
+  const s = document.createElement('script'); s.src = 'wasm_exec.js';
+  s.onerror = () => bad(new Error('could not load wasm_exec.js'));
+  s.onload = async () => {
+   try {
+    const go = new Go(); let r;
+    const ready = new Promise(res => addEventListener('bls-wasm-ready', res, {once: true}));
+    try { r = await WebAssembly.instantiateStreaming(fetch('lab.wasm'), go.importObject); }
+    catch (_) { const b = await (await fetch('lab.wasm')).arrayBuffer(); r = await WebAssembly.instantiate(b, go.importObject); }
+    go.run(r.instance); await ready; ok();
+   } catch (e) { bad(e); }
+  };
+  document.head.append(s);
+ });
+ wasm.catch(() => { wasm = null; });
+ return wasm;
+}
+sel.addEventListener('change', () => pick(sel.value));
+document.addEventListener('click', e => { const a = e.target.closest('[data-try]'); if (!a) return; const n = names.find(x => x.entry === a.dataset.try); if (n) pick(n.exp); });
+run.addEventListener('click', async () => {
+ run.disabled = true; out.classList.remove('err');
+ try { await load(); const r = blsRun(sel.value, inp.value); st.textContent = 'Ran on your device.'; out.textContent = r.err ? 'Error: ' + r.err : r.out; if (r.err) out.classList.add('err'); }
+ catch (e) { st.textContent = 'Could not start the Go runtime.'; out.textContent = 'Error: ' + e.message + '\nThe code is still readable in the lab.'; out.classList.add('err'); }
+ finally { run.disabled = false; }
+});
+pick(names[0].exp);
+</script>
+</body>
+</html>

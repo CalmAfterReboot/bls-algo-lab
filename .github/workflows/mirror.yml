@@ -1,0 +1,29 @@
+# Mirrors every push (branches and tags) to GitLab, where .gitlab-ci.yml runs CI/CD.
+# Needs one repository secret: GITLAB_TOKEN, a GitLab project access token for
+# ferencz.mihai9/bls-algo-lab with role Maintainer and scope write_repository.
+name: mirror-to-gitlab
+on:
+  push:
+    branches: ['**']
+    tags: ['**']
+  delete:
+permissions:
+  contents: read
+concurrency:
+  group: mirror
+  cancel-in-progress: false
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Push to GitLab
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          test -n "$GITLAB_TOKEN" || { echo "::error::GITLAB_TOKEN secret is not set"; exit 1; }
+          git remote add gitlab "https://oauth2:${GITLAB_TOKEN}@gitlab.com/ferencz.mihai9/bls-algo-lab.git"
+          git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*'
+          git push --prune gitlab '+refs/remotes/origin/*:refs/heads/*' '+refs/tags/*:refs/tags/*'

@@ -53,3 +53,17 @@ lab:
 ## Library-backed wiring. Needs LAB_WEBHOOK_SECRET (32+ bytes), e.g. from: openssl rand -hex 32
 labserver:
 	$(GO) run -tags adapters ./cmd/labserver -lab ./lab
+
+## Assemble the deployable site in public/: story page at /, lab at /lab/, the
+## Go->WASM playground and the members-area placeholder.
+## REVERSIBLE: overwrites files in public/ and never deletes (CI starts from a clean checkout).
+GOROOT_DIR = $(shell $(GO) env GOROOT)
+site: lab
+	mkdir -p public/lab
+	cp web/index.html public/index.html
+	cp lab/index.html public/lab/index.html
+	cp -r web/static/. public/
+	GOOS=js GOARCH=wasm $(GO) build -trimpath -ldflags="-s -w" -o public/lab.wasm ./cmd/wasmlab
+	cp $(GOROOT_DIR)/lib/wasm/wasm_exec.js public/wasm_exec.js
+
+.PHONY: site

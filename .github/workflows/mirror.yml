@@ -23,7 +23,7 @@ jobs:
         env:
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
         run: |
-          test -n "$GITLAB_TOKEN" || { echo "::error::GITLAB_TOKEN secret is not set"; exit 1; }
+          if [ -z "$GITLAB_TOKEN" ]; then echo "::notice::GITLAB_TOKEN is not set yet, so nothing was mirrored. See docs/SITE.md."; exit 0; fi
           git remote add gitlab "https://oauth2:${GITLAB_TOKEN}@gitlab.com/ferencz.mihai9/bls-algo-lab.git"
           git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*'
           git push --prune gitlab '+refs/remotes/origin/*:refs/heads/*' '+refs/tags/*:refs/tags/*'

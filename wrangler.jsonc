@@ -3,9 +3,12 @@
   // No Worker script is needed. The first `wrangler deploy` creates the Worker.
   "name": "bls-algo-lab",
   "compatibility_date": "2026-12-13",
+  // The *.workers.dev address is off so /lab/vip/ is only reachable on
+  // bluelayersystems.com, where Cloudflare Access will guard it (docs/SITE.md).
+  // The custom domain and the /lab/* route are set in the dashboard, not here.
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "directory": "./public"
   }
-  // After the custom domain works, add  "workers_dev": false  so the site (and
-  // /vip/) is reachable on one hostname only. See docs/SITE.md.
 }

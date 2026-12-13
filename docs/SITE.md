@@ -24,7 +24,7 @@ GitHub (`CalmAfterReboot/bls-algo-lab`) is the source of truth. Every push is mi
 ## Members area (`/vip/`)
 
 Today `/vip/` is a placeholder with no content. Login must be enforced at the edge, never in page JavaScript:
-Cloudflare Zero Trust > Access > Applications > self-hosted, domain `lab.bluelayersystems.com`, path `vip/*` (and the `*.workers.dev` hostname too, until `workers_dev` is switched off),
+Cloudflare Zero Trust > Access > Applications > self-hosted, hostname `bluelayersystems.com`, path `lab/vip` (add `lab.bluelayersystems.com` path `lab/vip` too; workers.dev is off in wrangler.jsonc),
 policy *Allow* for your email or an Entra ID group. Put the real content under `web/static/vip/` only after that policy exists and you have checked a logged-out browser gets the Access login page, not the page.
 
 ## Things to know

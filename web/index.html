@@ -75,7 +75,7 @@ footer{padding:28px max(5vw,16px) 48px;border-top:1px solid var(--rule);color:va
 <div class="bar" aria-hidden="true"></div>
 <nav class="top" aria-label="Site">
  <b>Blue Layer Systems</b>
- <a href="#story" class="opt">Story</a><a href="#playground">Try it</a><a href="app/">Full lab</a><a href="vip/" class="opt">Members</a>
+ <a href="#story" class="opt">Story</a><a href="#playground">Try it</a><a href="/lab/app/">Full lab</a><a href="/lab/vip/" class="opt">Members</a>
 </nav>
 <header class="hero">
  <div class="floaters" id="floaters" aria-hidden="true"></div>
@@ -95,8 +95,8 @@ footer{padding:28px max(5vw,16px) 48px;border-top:1px solid var(--rule);color:va
   </div>
  </section>
  <section class="band" aria-label="More">
-  <div class="box"><h2>The full lab</h2><p>Catalogue, ten sandboxes, 22 incident drills and the sources behind every entry, all offline.</p><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="app/">Open the lab</a></div>
-  <div class="box"><h2>Members area</h2><p>Deeper walkthroughs and build notes are coming. They will sit behind a login.</p><a href="vip/">Go to members area</a></div>
+  <div class="box"><h2>The full lab</h2><p>Catalogue, ten sandboxes, 22 incident drills and the sources behind every entry, all offline.</p><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="/lab/app/">Open the lab</a></div>
+  <div class="box"><h2>Members area</h2><p>Deeper walkthroughs and build notes are coming. They will sit behind a login.</p><a href="/lab/vip/">Go to members area</a></div>
  </section>
 </main>
 <footer>Source on <a href="https://github.com/CalmAfterReboot/bls-algo-lab">GitHub</a>. Built and tested by a GitLab pipeline. Every figure here is decoration; the names and text carry the meaning.</footer>
@@ -197,7 +197,7 @@ $('#story').innerHTML = S.domains.map((d, i) => `<section class="chapter" id="${
  <div class="intro reveal"><div class="no">Chapter ${i + 1} of ${S.domains.length}</div><h2 id="h-${esc(d.slug)}">${esc(d.title)}</h2>
   <p class="tag">${esc(d.chapter)}</p><p class="sum">${esc(d.summary)}</p>${toySVG(d.toy, d.color).replace('class="toy"', 'class="toy big"')}</div>
  <ul class="cards">${byDom[d.slug].map((e, j) => `<li class="card reveal" style="--i:${j % 6};--c:${esc(d.color)}">${toySVG(e.toy, d.color)}<h3>${esc(e.name)}</h3><p>${esc(e.summary)}</p>
-   <span><a href="app/#algo-${esc(e.id)}" aria-label="Read the code for ${esc(e.name)}">Read the code →</a>${tried.has(e.id) ? ' <a class="try" href="#playground" data-try="' + esc(e.id) + '" aria-label="Run the ' + esc(e.name) + ' experiment">Run it</a>' : ''}</span></li>`).join('')}</ul></section>`).join('');
+   <span><a href="/lab/app/#algo-${esc(e.id)}" aria-label="Read the code for ${esc(e.name)}">Read the code →</a>${tried.has(e.id) ? ' <a class="try" href="#playground" data-try="' + esc(e.id) + '" aria-label="Run the ' + esc(e.name) + ' experiment">Run it</a>' : ''}</span></li>`).join('')}</ul></section>`).join('');
 wireToys(document);
 /* reveal on scroll */
 const rv = [...document.querySelectorAll('.reveal')];
@@ -215,14 +215,14 @@ function load(){
  if (wasm) return wasm;
  st.textContent = 'Loading the Go runtime…';
  wasm = new Promise((ok, bad) => {
-  const s = document.createElement('script'); s.src = 'wasm_exec.js';
+  const s = document.createElement('script'); s.src = '/lab/wasm_exec.js';
   s.onerror = () => bad(new Error('could not load wasm_exec.js'));
   s.onload = async () => {
    try {
     const go = new Go(); let r;
     const ready = new Promise(res => addEventListener('bls-wasm-ready', res, {once: true}));
-    try { r = await WebAssembly.instantiateStreaming(fetch('lab.wasm'), go.importObject); }
-    catch (_) { const b = await (await fetch('lab.wasm')).arrayBuffer(); r = await WebAssembly.instantiate(b, go.importObject); }
+    try { r = await WebAssembly.instantiateStreaming(fetch('/lab/lab.wasm'), go.importObject); }
+    catch (_) { const b = await (await fetch('/lab/lab.wasm')).arrayBuffer(); r = await WebAssembly.instantiate(b, go.importObject); }
     go.run(r.instance); await ready; ok();
    } catch (e) { bad(e); }
   };
